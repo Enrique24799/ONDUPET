@@ -30,11 +30,21 @@ button{border:0;border-radius:11px;padding:10px 14px;cursor:pointer;font:inherit
 button:disabled{opacity:.45;cursor:not-allowed}
 .aviso{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--wbg);border:1px solid #f3d9a4;color:#6b4800;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-weight:700}
 .vacio{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:16px;margin-bottom:14px;color:var(--m)}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpizona{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px}
+.bloque{background:#fff;border:1px solid var(--l);border-radius:18px;box-shadow:0 10px 30px #11182714;padding:14px 16px 16px;min-width:0}
+.bloquetit{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;min-height:40px}
+.bloquetit h2{font-size:15px;margin:0;color:var(--p)}
+.ejec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--m)}
+.ejec b{color:var(--t)}
+.kpis{display:grid;gap:12px}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kpi{background:#fff;border:1px solid var(--l);border-radius:16px;padding:14px;box-shadow:0 8px 24px #11182710;border-top:4px solid var(--p)}
 .kpi small{display:block;color:var(--m);font-size:11px;text-transform:uppercase;font-weight:900;letter-spacing:.3px}
 .kpi b{display:block;color:var(--p);font-size:25px;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi em{display:block;font-style:normal;font-weight:800;color:#374151;font-size:13px;margin-top:2px}
 .kpi span{display:block;color:var(--m);font-size:12px;margin-top:4px;line-height:1.35}
+.kpi small .badge{display:inline-flex;margin:0 6px 0 0;font-size:11px;vertical-align:1px}
 .kpi.ok{border-top-color:var(--g)}.kpi.ok b{color:var(--g)}
 .kpi.mal{border-top-color:var(--r)}.kpi.mal b{color:var(--r)}
 .kpi.med{border-top-color:#d29a00}.kpi.med b{color:var(--w)}
@@ -97,8 +107,8 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 .lista li:last-child{border-bottom:0}
 #toast{position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:12px 16px;border-radius:13px;opacity:0;transition:opacity .2s;z-index:9;pointer-events:none;max-width:min(420px,calc(100vw - 40px))}
 @media(max-width:1366px){th,td{padding:8px 6px}}
-@media(max-width:1100px){.grid2,.dos{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.filtros4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){header{padding:14px 16px;position:static}.form,.filtros4{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:22px}main{padding:0 12px 30px}.title.pt .exp{min-width:0}}
+@media(max-width:1100px){.grid2,.dos,.kpizona{grid-template-columns:minmax(0,1fr)}.filtros4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){header{padding:14px 16px;position:static}.form,.filtros4,.kpis.k3,.kpis.k2{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:22px}main{padding:0 12px 30px}.title.pt .exp{min-width:0}}
 </style>
 </head>
 <body>
@@ -112,8 +122,6 @@ tr.expfila td{background:#f8fafc;white-space:normal}
       </div>
     </div>
     <div class="hacciones">
-      <span class="ult" id="ultEjec"></span>
-      <button class="run" type="button" onclick="ejecutar()">Ejecutar algoritmo</button>
       <a class="enlace" href="RESERVAS_ONDUPET.html">Pantalla de planificación</a>
     </div>
   </div>
@@ -131,7 +139,17 @@ tr.expfila td{background:#f8fafc;white-space:normal}
     </div>
   </div>
 
-  <section class="kpis" id="kpis" aria-label="Indicadores comerciales"></section>
+  <div class="kpizona">
+    <section class="bloque" aria-labelledby="hKAlg">
+      <div class="bloquetit"><h2 id="hKAlg">KPIs del algoritmo</h2>
+        <div class="ejec"><span>Última ejecución: <b id="ultEjec">—</b></span><span id="estadoEjec" class="badge"></span><button class="run big" type="button" onclick="ejecutar()">Ejecutar algoritmo</button></div></div>
+      <div class="kpis k3" id="kpisAlg"></div>
+    </section>
+    <section class="bloque" aria-labelledby="hKServ">
+      <div class="bloquetit"><h2 id="hKServ">KPIs de servicio</h2></div>
+      <div class="kpis k2" id="kpisServ"></div>
+    </section>
+  </div>
 
   <!-- P1 · Reserva manual -->
   <section class="card" aria-labelledby="hP1">
@@ -501,28 +519,40 @@ function analizar() {
 // ---------------------------------------------------------------------------------
 // KPIs comerciales
 // ---------------------------------------------------------------------------------
+// Palets de unas uds de un material (con las uds por palet del material o, si no tiene, las propuestas por defecto)
+function palDe(uds, material) { return uds / factorDe(material); }
+function fmtPalK(p) { return String(Math.round(p * 10) / 10).replace('.', ','); }
+function palK(p) { const t = fmtPalK(p); return `${t} palet${t === '1' ? '' : 's'}`; }
+function pl(n, uno, varios) { return `${n} ${n === 1 ? uno : varios}`; }
+function tarjeta([badge, titulo, valor, valor2, sub, clase, id]) {
+  return `<div class="kpi ${clase || ''}"${id ? ` id="${id}"` : ''}><small>${badge ? `<span class="badge ${badge}">${badge.toUpperCase()}</span>` : ''}${esc(titulo)}</small><b>${esc(valor)}</b>${valor2 ? `<em>${esc(valor2)}</em>` : ''}<span>${esc(sub)}</span></div>`;
+}
 function renderKPIs(A) {
-  const P = A.pedidos, L = A.lineas;
-  const uds = suma(P, p => p.cant), cub = suma(P, p => p.cub), cobPct = pct(cub, uds);
-  const nOk = P.filter(p => p.estado === 'Reservado').length, nPar = P.filter(p => p.estado === 'Parcial').length, nSin = P.filter(p => p.estado === 'Sin reserva').length;
-  const conFalta = A.mats.filter(m => m.falta > 0).sort((a, b) => b.falta - a.falta), conDemanda = A.mats.filter(m => L.some(d => d.mat == m.m));
-  const urg = L.filter(d => d.prio === 2), urgSin = urg.filter(d => d.pend > 0).length;
-  const rcVig = A.rcs.filter(x => x.vigente), rcPend = suma(rcVig, x => x.sinPedido), rcAsig = suma(rcVig, x => Math.min(x.asignado, x.sinPedido));
-  const hoy = hoyISO(), limite = hoyISO(DIAS_RIESGO);
-  const riesgo = L.filter(d => d.f1 && d.f1 <= limite && d.pend > 0), vencidas = riesgo.filter(d => d.f1 < hoy).length;
-  const libre = suma(A.mats, m => m.libre), palLibres = A.mats.every(m => !m.libre || udsPalet(m.m)) ? suma(A.mats, m => m.libre ? m.libre / udsPalet(m.m) : 0) : null;
+  const L = A.lineas, hoy = hoyISO(), limite = hoyISO(DIAS_RIESGO);
+  // KPIs del algoritmo
   const man = S.reservas.filter(r => r.modo === 'MANUAL');
-  const tarjetas = [
-    ['Cobertura de la cartera', uds ? cobPct + '%' : '—', `${fmt(cub)} de ${fmt(uds)} uds pedidas ya tienen stock reservado`, !uds ? '' : cobPct >= 90 ? 'ok' : cobPct >= 60 ? 'med' : 'mal'],
-    ['Pedidos completos', `${nOk} / ${P.length}`, `${nPar} con stock parcial · ${nSin} sin stock`, !P.length ? '' : nSin + nPar === 0 ? 'ok' : nSin ? 'mal' : 'med'],
-    ['Materiales con falta de stock', `${conFalta.length} / ${conDemanda.length}`, conFalta.length ? conFalta.slice(0, 3).map(m => `${m.m}: faltan ${fmt(m.falta)}`).join(' · ') + (conFalta.length > 3 ? ` · y ${conFalta.length - 3} más` : '') : 'Todo lo pedido tiene stock', conFalta.length ? 'mal' : 'ok'],
-    ['P2 · Urgentes sin cubrir', urg.length ? `${urgSin} / ${urg.length}` : '0', 'Partes de carga y pedidos urgentes sin todo su stock', urgSin ? 'mal' : 'ok'],
-    ['P3 · Reservas de cliente', rcPend ? pct(rcAsig, rcPend) + '%' : '—', rcVig.length ? `${rcVig.length} activa(s) · ${fmt(rcAsig)} de ${fmt(rcPend)} uds aún sin pedido tienen stock` : 'No hay reservas de cliente activas', !rcPend ? '' : rcAsig >= rcPend ? 'ok' : 'med'],
-    [`Salidas en riesgo (${DIAS_RIESGO} días)`, String(riesgo.length), `Partes de carga o pedidos con entrega hasta ${fecha(limite)} sin stock completo${vencidas ? ` · ${vencidas} ya vencidas` : ''}`, riesgo.length ? 'mal' : 'ok'],
-    ['Stock libre para vender', fmt(libre), libre ? `Uds sin reservar${palLibres !== null ? ` (${txtPal(palLibres)})` : ''} en ${A.mats.filter(m => m.libre > 0).length} material(es)` : 'Todo el stock está reservado', ''],
-    ['P1 · Reservas manuales', String(man.length), `${fmt(suma(man, r => +r.cantidad || 0))} uds bloqueadas a mano`, ''],
-  ];
-  $('kpis').innerHTML = tarjetas.map(([t, v, s, c]) => `<div class="kpi ${c}"><small>${esc(t)}</small><b>${esc(v)}</b><span>${esc(s)}</span></div>`).join('');
+  const palMan = suma(man, r => palDe(+r.cantidad || 0, matLote(r) || r.material));
+  const urg = L.filter(d => d.prio === 2), urgSin = urg.filter(d => d.pend > 0), palUrg = suma(urgSin, d => palDe(d.pend, d.mat));
+  const rcVig = A.rcs.filter(x => x.vigente);
+  const palRC = suma(S.reservas.filter(r => r.modo === 'AUTO' && r.prioridad == PRIO_RC), r => palDe(+r.cantidad || 0, r.material));
+  const palExp = suma(rcVig, x => palDe(x.expedido, x.rc.material));
+  $('kpisAlg').innerHTML = [
+    ['p1', 'Reservado a mano', palK(palMan), '', `${pl(man.length, 'reserva manual', 'reservas manuales')} · ${fmt(suma(man, r => +r.cantidad || 0))} uds`, '', 'kP1'],
+    ['p2', 'Urgentes sin cubrir', urg.length ? `${urgSin.length} / ${urg.length}` : '0', `${palK(palUrg)} sin cubrir`, 'Partes de carga y pedidos urgentes sin todo su stock', urgSin.length ? 'mal' : 'ok', 'kP2'],
+    ['p3', 'Reservado para clientes', palK(palRC), `${palK(palRC + palExp)} contando lo expedido`, rcVig.length ? `${pl(rcVig.length, 'reserva activa', 'reservas activas')} de ${pl(uniq(rcVig.map(x => x.rc.cliente)).length, 'cliente', 'clientes')} · ${palK(palExp)} ya expedidos` : 'No hay reservas de cliente activas', '', 'kP3'],
+  ].map(tarjeta).join('');
+  // KPIs de servicio: solo partes de carga con entrega en los próximos días y cobertura de la cartera
+  const partes = L.filter(d => d.t === 'PARTE' && d.f1 && d.f1 <= limite);
+  const malas = partes.filter(d => d.pend > 0).sort((a, b) => (a.f1 || '').localeCompare(b.f1 || ''));
+  const sinRes = malas.filter(d => d.tot <= 0).length, venc = malas.filter(d => d.f1 < hoy).length;
+  const P = A.pedidos, uds = suma(P, p => p.cant), cub = suma(P, p => p.cub), cobPct = pct(cub, uds);
+  $('kpisServ').innerHTML = [
+    ['', `Partes de carga a ${DIAS_RIESGO} días sin reserva completa`, partes.length ? `${malas.length} / ${partes.length}` : '0',
+      malas.length ? (fmtPalK(suma(malas, d => palDe(d.pend, d.mat))) === '1' ? 'falta 1 palet' : `faltan ${palK(suma(malas, d => palDe(d.pend, d.mat)))}`) : '',
+      malas.length ? `${sinRes} sin reserva · ${pl(malas.length - sinRes, 'incompleta', 'incompletas')} · entrega hasta ${fecha(limite)}${venc ? ` (${venc} con fecha ya pasada)` : ''}: ${malas.slice(0, 4).map(d => `${d.desc} (${fecha(d.f1).slice(0, 5)})`).join(', ')}${malas.length > 4 ? '…' : ''}`
+        : `Todas las partes de carga con entrega hasta ${fecha(limite)} tienen su stock`, malas.length ? 'mal' : 'ok', 'kPartes'],
+    ['', 'Cobertura de la cartera', uds ? cobPct + '%' : '—', '', `${fmt(cub)} de ${fmt(uds)} uds pedidas ya tienen stock reservado`, !uds ? '' : cobPct >= 90 ? 'ok' : cobPct >= 60 ? 'med' : 'mal', 'kCob'],
+  ].map(tarjeta).join('');
 }
 function barra(c, q) {
   const p = Math.min(100, pct(c, q));
@@ -890,9 +920,12 @@ function ejecutar(mostrar = true) {
 function render() {
   const hay = S.pedidos.length || S.stock.length;
   $('sinDatos').hidden = !!hay;
-  $('aviso').hidden = !hay || alDia();
+  const alDiaYa = alDia();
+  $('aviso').hidden = !hay || alDiaYa;
   const u = S.settings.ultimaEjecucion;
-  $('ultEjec').textContent = u ? 'Última ejecución: ' + new Date(u).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  $('ultEjec').textContent = u ? new Date(u).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'nunca';
+  $('estadoEjec').className = 'badge ' + (!hay ? 'info' : alDiaYa ? 'ok' : 'warn');
+  $('estadoEjec').textContent = !hay ? 'Sin datos' : alDiaYa ? 'Reparto al día' : 'Pendiente de ejecutar';
   $('horizonte').value = S.settings.horizonP4 || '';
   const A = analizar();
   renderKPIs(A);
