@@ -1,0 +1,352 @@
+// ======================================================================================
+// ALGORITMO DE RESERVAS DE STOCK - ONDUPET  (versión JavaScript)
+// Versión lógica: P1 manual + P2 urgente + P3 reserva de cliente + P4/P5 horizonte
+// Es la misma lógica que el bloque <script id="algoritmo"> de RESERVAS_ONDUPET.html y de
+// RESERVAS_ONDUPET_COMERCIAL.html (las dos pantallas usan exactamente el mismo código).
+// Formato: JavaScript en TXT (ejecutable con Node:  node algoritmo_reservas_Ondupet_V9_javascript.txt)
+// Fecha: 11/12/2026
+// ======================================================================================
+//
+// QUÉ CAMBIA RESPECTO A LA V8
+// --------------------------------------------------------------------------------------
+//   1. DESAPARECE EL P3 ANTIGUO (clientes y referencias prioritarias). Las listas
+//      settings.prioClientes y settings.prioReferencias ya no se usan; si siguen en los
+//      datos, se ignoran. Un pedido no urgente se clasifica solo por el horizonte (P4/P5).
+//
+//   2. NUEVO P3 = RESERVA DE CLIENTE (S.reservasCliente). Es una cantidad de un material
+//      reservada a un cliente para un periodo (desde - hasta), aunque el cliente aún no
+//      tenga pedido.
+//        · Va DESPUÉS de las manuales (P1) y de los urgentes (P2): un urgente le puede
+//          quitar stock.
+//        · Va ANTES de P4 y P5: un pedido normal no le puede quitar stock.
+//        · Una reserva vencida (hasta < hoy) ya no reserva nada.
+//
+//   3. LA RESERVA SE VA DESCONTANDO, en este orden:
+//        a) Primero, lo YA EXPEDIDO al cliente contra la reserva (reserva.expediciones).
+//        b) Después, los pedidos y partes de carga de ese cliente y material con fecha
+//           de entrega dentro del periodo, en el orden normal del algoritmo.
+//             - Si la línea no es urgente, la parte que consume de la reserva sube a P3.
+//               Si la línea pide más de lo que queda en la reserva, se divide en dos
+//               tramos: lo cubierto por la reserva (P3) y el resto con su prioridad
+//               normal (P4/P5).
+//             - Si la línea es urgente, sigue siendo P2, pero también descuenta de la
+//               reserva (así no se cuenta dos veces el mismo stock).
+//        c) Lo que queda se reserva al cliente "sin pedido" (destinoTipo 'CLIENTE').
+//      Ejemplo: 5.000 reservadas − 500 expedidas − 2.500 en pedidos = 2.000 sin pedido.
+//
+//   4. LOTES POR FECHA DE NOTIFICACIÓN: se consume primero el lote con la fecha de
+//      notificación más antigua (stock.fechaNotificacion). Los lotes sin fecha van
+//      después, por ID de línea de stock. Sin fechas, el orden es el mismo que en la V8.
+//
+//   5. CADA DEMANDA LLEVA 'objetivo': el total que debe tener reservado su destino al
+//      terminar su turno. Hace falta porque una misma línea puede tener dos turnos
+//      (el tramo P3 y el resto).
+//
+//   Comprobado: sin reservas de cliente, sin las listas del P3 antiguo y sin fechas de
+//   notificación, el reparto es idéntico al de la V8.
+//
+//   Fuera del algoritmo (son cosas de la pantalla, no cambian el reparto): palets y uds
+//   por palet, avisos de picos de palet, filtros, marcar urgentes, registrar expediciones
+//   y los KPIs. El antiguo coberturaMaterial() ya no está aquí: la cobertura se calcula
+//   en la pantalla comercial.
+//
+// ======================================================================================
+
+
+// ======================================================================================
+// ESTRUCTURA ESPERADA DE DATOS (la misma que guardan las dos pantallas)
+// ======================================================================================
+// S = {
+//   settings: { horizonP4: "2026-05-20" },
+//   pedidos:  [ { id, numero, cliente, fechaPedido, fechaEntrega, material, cantidad, urgente } ],
+//   partes:   [ { id, numero, pedidoId, fechaCreacion, fechaEntrega, cantidad, urgente } ],
+//   stock:    [ { id, lote, material, nombre, cantidad, fechaNotificacion } ],
+//   reservas: [ { id, prioridad, modo, stockId, material, destinoTipo, destinoId, cantidad, fechaOrden, regla } ],
+//   reservasCliente: [ { id, cliente, material, cantidad, desde, hasta,
+//                        expediciones: [ { id, fecha, cantidad } ] } ]
+// }
+//   · Las fechas son texto "AAAA-MM-DD"; las cantidades, en unidades.
+//   · reservas.modo: 'MANUAL' (P1, la pone una persona) o 'AUTO' (las calcula el algoritmo).
+//   · reservas.destinoTipo: 'PARTE', 'PEDIDO' (pedido sin partes o lo que queda de un pedido
+//     sin parte de carga) o 'CLIENTE' (reserva de cliente sin pedido).
+//
+// Jerarquía funcional:
+//   P1 = Manual: la pone una persona y el algoritmo no la toca nunca.
+//   P2 = Urgente: parte de carga o pedido con el check urgente.
+//   P3 = Reserva de cliente: cantidad reservada a un cliente para un periodo.
+//   P4 = Dentro de horizonte: entrega hasta la fecha de horizonte.
+//   P5 = Fuera de horizonte: entrega posterior al horizonte (o sin horizonte).
+//
+// Orden de las reservas automáticas:
+//   1) Prioridad: P2 -> P3 -> P4 -> P5
+//   2) Grupo: PARTE antes que PEDIDO; dentro de P3, la reserva sin pedido va la última
+//   3) Subcriterio horizonte: dentro antes que fuera
+//   4) Fecha de entrega (ascendente)
+//   5) Fecha secundaria: fecha de creación de la nota / fecha de pedido (ascendente)
+//   6) Nº de documento (desempate; se compara como texto)
+// ======================================================================================
+
+
+// --------------------------------------------------------------------------------------
+// CONSTANTES Y FUNCIONES AUXILIARES
+// --------------------------------------------------------------------------------------
+
+const PRIO_RC = 3; // Reserva de cliente: después de los urgentes (P2) y antes de P4/P5
+
+function etiquetaPrio(p) {
+  // Texto de una prioridad: 1 -> 'P1', 3 -> 'P3'...
+  return 'P' + p;
+}
+
+function fechaHoy() {
+  // Fecha de hoy en hora local, como texto 'AAAA-MM-DD' (decide qué reservas de cliente están vencidas).
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function partesDe(S, pedidoId) {
+  // Partes de carga de un pedido.
+  return S.partes.filter(x => x.pedidoId == pedidoId);
+}
+
+function sumaPartes(S, pedidoId) {
+  // Suma de las cantidades de las partes de carga de un pedido.
+  return partesDe(S, pedidoId).reduce((a, x) => a + +x.cantidad, 0);
+}
+
+function reservadoDestino(reservas, tipo, id, modo) {
+  // Lo ya reservado contra un destino (parte, pedido o reserva de cliente); opcionalmente solo un modo.
+  return reservas.filter(r => r.destinoTipo == tipo && r.destinoId == id && (!modo || r.modo == modo))
+    .reduce((a, r) => a + +r.cantidad, 0);
+}
+
+function reservadoLote(reservas, stockId, modo) {
+  // Lo ya reservado contra una línea de stock (lote); opcionalmente solo un modo (MANUAL/AUTO).
+  return reservas.filter(r => r.stockId == stockId && (!modo || r.modo == modo))
+    .reduce((a, r) => a + +r.cantidad, 0);
+}
+
+function nuevoId(prefijo) {
+  // ID simple y único para las reservas automáticas.
+  return prefijo + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+}
+
+function clasificador(S) {
+  // Clasificación de una línea que no está cubierta por una reserva de cliente:
+  // urgente => P2; si no, por horizonte => P4 (dentro) o P5 (fuera o sin horizonte).
+  const hz = (S.settings || {}).horizonP4 || '';
+  const dentro = f => !!(hz && f && f <= hz);
+  return {
+    hz, dentro,
+    sub: f => dentro(f) ? 0 : 1, // subcriterio: 0 = dentro de horizonte, 1 = fuera
+    prioridad: (p, fecha, urgente) => urgente ? 2 : (dentro(fecha) ? 4 : 5),
+  };
+}
+
+function lotesEnOrden(S, material) {
+  // Lotes de un material en el orden en que se consumen:
+  // primero los que tienen fecha de notificación (la más antigua antes); después los
+  // que no la tienen; a igualdad, por ID de línea de stock.
+  return S.stock.filter(s => s.material == material).sort((a, b) =>
+    ((a.fechaNotificacion ? 0 : 1) - (b.fechaNotificacion ? 0 : 1)) ||
+    (a.fechaNotificacion || '').localeCompare(b.fechaNotificacion || '') || a.id.localeCompare(b.id));
+}
+
+function expedidoRC(rc) {
+  // Uds ya expedidas al cliente contra una reserva de cliente.
+  return (rc.expediciones || []).reduce((a, e) => a + (e && +e.cantidad > 0 ? +e.cantidad : 0), 0);
+}
+
+function reservasClienteVigentes(S, hoy) {
+  // Reservas de cliente que siguen vigentes (sin vencer: hasta >= hoy) y con cantidad,
+  // en el orden en que se aplican: la que empieza antes, la que termina antes, ID.
+  return (S.reservasCliente || []).filter(rc => rc && rc.cliente && rc.material && +rc.cantidad > 0 && (!rc.hasta || rc.hasta >= hoy))
+    .sort((a, b) => (a.desde || '').localeCompare(b.desde || '') || (a.hasta || '').localeCompare(b.hasta || '') || String(a.id).localeCompare(String(b.id)));
+}
+
+function ordenDemandas(a, b) {
+  // Orden de reparto: prioridad -> grupo -> horizonte -> fecha de entrega -> fecha secundaria -> nº de documento.
+  return (a.prio - b.prio) || (a.grupo - b.grupo) || (a.sub - b.sub) ||
+    (a.f1 || '').localeCompare(b.f1 || '') || (a.f2 || '').localeCompare(b.f2 || '') || a.desc.localeCompare(b.desc);
+}
+
+
+// --------------------------------------------------------------------------------------
+// CONSTRUCCIÓN DE LA LISTA DE DEMANDAS
+// --------------------------------------------------------------------------------------
+// Cada demanda es un turno de reparto:
+//   { prio, sub, grupo, t ('PARTE' | 'PEDIDO' | 'CLIENTE'), id, mat, cliente,
+//     cant (uds de este turno), objetivo (total que debe tener el destino al acabar el turno),
+//     f1 (fecha principal), f2 (fecha secundaria), desc (documento), regla, rc (true si es tramo P3) }
+// La lista devuelta lleva además 'infoRC': para cada reserva de cliente vigente,
+//   { expedido, consumido (por pedidos y partes), sinPedido (lo que se reserva sin pedido) }.
+
+function construirDemandas(S, hoy = fechaHoy()) {
+  const k = clasificador(S);
+  const regla = (tipo, urg, pr) => urg
+    ? `P2: URGENTE automática. ${tipo === 'PARTE' ? 'Partes antes que pedidos' : tipo === 'RESTO' ? 'Resto pedido' : 'Pedido'}; horizonte y fechas`
+    : tipo === 'PARTE' ? `P${pr}: parte; orden fecha entrega nota y creación`
+    : tipo === 'RESTO' ? `P${pr}: resto pedido; FIFO por fecha entrega`
+    : `P${pr}: pedido; FIFO por fecha entrega`;
+
+  // 1. Líneas de pedidos y partes, como en la V8 (sin el P3 antiguo).
+  const D = [];
+  S.pedidos.forEach(p => {
+    const ps = partesDe(S, p.id);
+    if (ps.length) {
+      // 1.1. Una demanda por cada parte de carga (usa su propio check urgente y su fecha).
+      ps.forEach(x => {
+        const urg = !!x.urgente, pr = k.prioridad(p, x.fechaEntrega, urg);
+        D.push({ prio: pr, sub: k.sub(x.fechaEntrega), grupo: 0, t: 'PARTE', id: x.id, mat: p.material, cliente: p.cliente,
+          cant: +x.cantidad, f1: x.fechaEntrega, f2: x.fechaCreacion, desc: x.numero, regla: regla('PARTE', urg, pr) });
+      });
+      // 1.2. Lo que queda del pedido sin parte de carga (si queda algo).
+      const resto = p.cantidad - sumaPartes(S, p.id);
+      if (resto > 0) {
+        const urg = !!p.urgente, pr = k.prioridad(p, p.fechaEntrega, urg);
+        D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, mat: p.material, cliente: p.cliente,
+          cant: resto, f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero + ' (resto)', regla: regla('RESTO', urg, pr) });
+      }
+    } else {
+      // 1.3. Pedido sin partes: una demanda por el pedido entero.
+      const urg = !!p.urgente, pr = k.prioridad(p, p.fechaEntrega, urg);
+      D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, mat: p.material, cliente: p.cliente,
+        cant: +p.cantidad, f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero, regla: regla('PEDIDO', urg, pr) });
+    }
+  });
+  D.sort(ordenDemandas);
+
+  // 2. Reservas de cliente (P3).
+  //    a) Se descuenta lo ya expedido al cliente contra la reserva.
+  //    b) Con lo que queda, se cubren sus pedidos y partes de ese material con entrega
+  //       dentro del periodo, en el orden calculado en el paso 1.
+  //    c) Lo que sobra se reserva al cliente sin pedido.
+  const consumo = new Map(), sinPedido = [], infoRC = new Map();
+  reservasClienteVigentes(S, hoy).forEach(rc => {
+    const expedido = expedidoRC(rc);
+    let cupo = Math.max(0, +rc.cantidad - expedido);
+    D.forEach(d => {
+      if (cupo <= 0 || d.cliente !== rc.cliente || d.mat != rc.material) return;
+      if ((rc.desde && (!d.f1 || d.f1 < rc.desde)) || (rc.hasta && (!d.f1 || d.f1 > rc.hasta))) return;
+      const ya = consumo.get(d) || 0, q = Math.min(cupo, d.cant - ya); // una línea puede tirar de varias reservas
+      if (q > 0) { consumo.set(d, ya + q); cupo -= q; }
+    });
+    infoRC.set(rc.id, { expedido: Math.min(expedido, +rc.cantidad), consumido: Math.max(0, +rc.cantidad - expedido) - cupo, sinPedido: cupo });
+    if (cupo > 0) sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, mat: rc.material, cliente: rc.cliente,
+      cant: cupo, objetivo: cupo, f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + rc.cliente,
+      regla: 'P3: reserva de cliente sin pedido; después de urgentes y antes de P4/P5' });
+  });
+
+  // 3. Lista final: lo consumido de una línea no urgente sube a P3 (tramo con objetivo = lo cubierto)
+  //    y, si la línea pide más, su resto queda con su prioridad (tramo con objetivo = total de la línea).
+  //    Las líneas urgentes siguen en P2 aunque hayan descontado de una reserva.
+  const out = [];
+  D.forEach(d => {
+    const q = consumo.get(d) || 0;
+    if (!q || d.prio <= 2) { out.push({ ...d, objetivo: d.cant }); return; }
+    out.push({ ...d, prio: PRIO_RC, cant: q, objetivo: q, rc: true,
+      regla: `P3: ${d.t === 'PARTE' ? 'parte' : 'pedido'} del cliente dentro de su reserva; después de urgentes y antes de P4/P5` });
+    if (q < d.cant) out.push({ ...d, cant: d.cant - q, objetivo: d.cant });
+  });
+  const res = out.concat(sinPedido).sort(ordenDemandas);
+  res.infoRC = infoRC;
+  return res;
+}
+
+
+// --------------------------------------------------------------------------------------
+// ALGORITMO PRINCIPAL
+// --------------------------------------------------------------------------------------
+// Conserva las reservas manuales (P1), descarta las automáticas anteriores y reparte el stock
+// siguiendo la lista de construirDemandas. No modifica S: devuelve las reservas nuevas.
+
+function calcularReservas(S, hoy = fechaHoy()) {
+  const D = construirDemandas(S, hoy);
+  const reservas = S.reservas.filter(r => r.modo == 'MANUAL'); // P1: se conservan siempre
+  let creadas = 0;
+  D.forEach(d => {
+    // Pendiente del turno = objetivo del destino − lo que ya tiene (incluidas las manuales).
+    let pend = d.objetivo - reservadoDestino(reservas, d.t, d.id);
+    if (pend <= 0) return;
+    for (const s of lotesEnOrden(S, d.mat)) {
+      const disp = +s.cantidad - reservadoLote(reservas, s.id); // nunca se reserva por encima del lote
+      if (disp <= 0) continue;
+      const q = Math.min(disp, pend);
+      reservas.push({ id: nuevoId('RA'), prioridad: d.prio, modo: 'AUTO', stockId: s.id, material: s.material,
+        destinoTipo: d.t, destinoId: d.id, cantidad: q, fechaOrden: d.f1, regla: d.regla });
+      creadas++; pend -= q;
+      if (pend <= 0) break;
+    }
+  });
+  return { reservas, demandas: D, creadas };
+}
+
+function ejecutarAlgoritmoReservas(S, hoy = fechaHoy()) {
+  // Igual que en la V8: aplica el resultado sobre S (S.reservas = manuales + automáticas nuevas).
+  const r = calcularReservas(S, hoy);
+  S.reservas = r.reservas;
+  return { reservasCreadas: r.creadas, demandasOrdenadas: r.demandas, estado: S };
+}
+
+
+// ======================================================================================
+// EJEMPLO DE USO (datos de la V8 adaptados al nuevo P3)
+// Ejecutar con:  node algoritmo_reservas_Ondupet_V9_javascript.txt
+// ======================================================================================
+if (typeof require !== 'undefined' && require.main === module) {
+  const HOY = '2026-05-12'; // fecha lógica del ejemplo (decide qué reservas de cliente están vigentes)
+  const S = {
+    settings: { horizonP4: '2026-05-20' },
+    pedidos: [
+      { id: 'PV1', numero: 'PV-2026-0001', cliente: 'CLIENTE NORMAL',      fechaPedido: '2026-05-12', fechaEntrega: '2026-05-20', material: 'ONDUPET-001', cantidad: 12000, urgente: false },
+      { id: 'PV2', numero: 'PV-2026-0002', cliente: 'CLIENTE NORMAL',      fechaPedido: '2026-05-12', fechaEntrega: '2026-05-18', material: 'ONDUPET-001', cantidad: 8000,  urgente: true  },
+      { id: 'PV3', numero: 'PV-2026-0003', cliente: 'CLIENTE PRIORITARIO', fechaPedido: '2026-05-13', fechaEntrega: '2026-05-22', material: 'ONDUPET-002', cantidad: 6000,  urgente: false }
+    ],
+    partes: [
+      { id: 'NC1', numero: 'NC-2026-0001', pedidoId: 'PV1', fechaCreacion: '2026-05-12', fechaEntrega: '2026-05-25', cantidad: 5000, urgente: false },
+      { id: 'NC2', numero: 'NC-2026-0002', pedidoId: 'PV1', fechaCreacion: '2026-05-13', fechaEntrega: '2026-05-25', cantidad: 4000, urgente: true  }
+    ],
+    stock: [
+      // ST2 se notificó antes que ST1, así que se consume primero
+      { id: 'ST1', lote: 'LOTE-A1', material: 'ONDUPET-001', nombre: 'Plancha Ondupet 001', cantidad: 12000, fechaNotificacion: '2026-05-05' },
+      { id: 'ST2', lote: 'LOTE-A2', material: 'ONDUPET-001', nombre: 'Plancha Ondupet 001', cantidad: 3000,  fechaNotificacion: '2026-04-20' },
+      { id: 'ST3', lote: 'LOTE-B1', material: 'ONDUPET-002', nombre: 'Plancha Ondupet 002', cantidad: 3000,  fechaNotificacion: '2026-05-01' }
+    ],
+    reservas: [],
+    reservasCliente: [
+      // Reserva para un cliente con pedido en el periodo: 4.000 − 500 expedidas = 3.500, que consume PV3.
+      { id: 'RC1', cliente: 'CLIENTE PRIORITARIO', material: 'ONDUPET-002', cantidad: 4000, desde: '2026-05-01', hasta: '2026-05-31',
+        expediciones: [{ id: 'EX1', fecha: '2026-05-10', cantidad: 500 }] },
+      // Reserva para un cliente que aún no tiene pedidos: queda entera "sin pedido".
+      { id: 'RC2', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-001', cantidad: 2000, desde: '2026-05-12', hasta: '2026-06-30', expediciones: [] }
+    ]
+  };
+
+  const resultado = ejecutarAlgoritmoReservas(S, HOY);
+
+  console.log('Reservas creadas:', resultado.reservasCreadas);
+  console.log('\nDemandas ordenadas (turnos de reparto):');
+  resultado.demandasOrdenadas.forEach(d =>
+    console.log(etiquetaPrio(d.prio), d.t, d.desc, d.mat, 'uds', d.cant, '· objetivo', d.objetivo, '· entrega', d.f1 || '—', '|', d.regla)
+  );
+
+  console.log('\nReservas de cliente (P3):');
+  S.reservasCliente.forEach(rc => {
+    const i = resultado.demandasOrdenadas.infoRC.get(rc.id) || { expedido: 0, consumido: 0, sinPedido: 0 };
+    console.log(`  ${rc.cliente} · ${rc.material}: reservado ${rc.cantidad} = expedido ${i.expedido} + en pedidos ${i.consumido} + sin pedido ${i.sinPedido}`);
+  });
+
+  console.log('\nReservas generadas:');
+  resultado.estado.reservas.forEach(r =>
+    console.log(`  ${etiquetaPrio(r.prioridad)} ${r.modo} ${r.stockId} ${r.material} ${r.destinoTipo}:${r.destinoId} x${r.cantidad}`)
+  );
+}
+
+// Exporta las funciones por si se quiere reutilizar el algoritmo desde otro módulo.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    PRIO_RC, etiquetaPrio, fechaHoy, partesDe, sumaPartes, reservadoDestino, reservadoLote, nuevoId,
+    clasificador, lotesEnOrden, expedidoRC, reservasClienteVigentes, ordenDemandas,
+    construirDemandas, calcularReservas, ejecutarAlgoritmoReservas
+  };
+}
