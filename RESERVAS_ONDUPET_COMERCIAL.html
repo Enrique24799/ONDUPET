@@ -172,7 +172,7 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 
   <!-- P2 · Urgentes -->
   <section class="card" aria-labelledby="hP2">
-    <div class="title pt"><span class="badge p2 lg">P2</span><h2 id="hP2">Urgentes</h2><span class="exp">Partes de carga y pedidos marcados como urgentes: reservan antes que cualquier otra automática. Al marcar un pedido se marcan también sus partes de carga.</span></div>
+    <div class="title pt"><span class="badge p2 lg">P2</span><h2 id="hP2">Urgentes</h2><span class="exp">Partes de carga y pedidos marcados como urgentes: reservan antes que cualquier otra automática. Si un pedido es urgente, todas sus partes de carga lo son (también las que se creen después).</span></div>
     <div class="body">
       <div class="filtros4">
         <div><label for="uFMaterial">Material</label><select id="uFMaterial" onchange="renderP2()"></select></div>
@@ -193,10 +193,10 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 
   <!-- P3 · Reserva de cliente -->
   <section class="card" aria-labelledby="hP3">
-    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Cantidad reservada a un cliente para un periodo, aunque no tenga pedido: va tras los urgentes y la descuentan lo ya expedido al cliente y sus pedidos de ese periodo.</span></div>
+    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Cantidad reservada a un cliente para un periodo, aunque no tenga pedido: va tras los urgentes y la descuentan lo ya expedido al cliente (se registra solo al expedir) y sus pedidos de ese periodo. Solo materiales MTS.</span></div>
     <div class="body dos">
       <form id="fRC" class="form" onsubmit="guardarRC(event)">
-        <div class="full"><label for="rcCliente">Cliente</label><input id="rcCliente" list="dlClientes" required placeholder="Nombre del cliente (aunque aún no tenga pedidos)" oninput="validarRC()"><datalist id="dlClientes"></datalist></div>
+        <div><label for="rcCodigo">Código cliente</label><input id="rcCodigo" list="dlCodigos" required placeholder="C001" oninput="cambiarCodigoRC()"><datalist id="dlCodigos"></datalist></div><div><label for="rcCliente">Nombre cliente</label><input id="rcCliente" list="dlClientes" placeholder="Aunque aún no tenga pedidos" oninput="validarRC()"><datalist id="dlClientes"></datalist></div>
         <div class="full"><label for="rcMaterial">Material</label><select id="rcMaterial" required onchange="cambiarMaterialRC()"></select></div>
         <div><label for="rcDesde">Desde</label><input id="rcDesde" type="date" required oninput="validarRC()"></div>
         <div><label for="rcHasta">Hasta</label><input id="rcHasta" type="date" required oninput="validarRC()"></div>
@@ -204,7 +204,7 @@ tr.expfila td{background:#f8fafc;white-space:normal}
         <div><label for="rcPal">Cantidad (palets)</label><input id="rcPal" type="number" min="0" step="0.01" oninput="qtyDesdePal('rc')"></div>
         <div><label for="rcFactor">Uds por palet</label><input id="rcFactor" type="number" min="1" step="1" oninput="qtyDesdeUds('rc')"></div>
         <div style="display:flex;align-items:flex-end"><button class="primary" id="rcGuardar" type="submit" style="width:100%">Reservar para el cliente</button></div>
-        <div class="full"><div class="pico" id="rcPico" hidden></div><div class="ayuda" id="rcAyuda">El sistema elige los lotes MTS (el que cubra entero; si hay varios, el más antiguo). Un urgente puede quitarle stock; un P4 o P5 no.</div><div class="error" id="rcError" role="alert"></div></div>
+        <div class="full"><div class="pico" id="rcPico" hidden></div><div class="ayuda" id="rcAyuda">El cliente se reconoce por su código. El sistema elige los lotes MTS (el que cubra entero; si hay varios, el más antiguo). Un urgente puede quitarle stock; un P4 o P5 no.</div><div class="error" id="rcError" role="alert"></div></div>
       </form>
       <div class="tabla"><table class="compacta"><thead><tr><th>Cliente · material</th><th>Periodo</th><th class="num">Reservado</th><th class="num">Expedido</th><th class="num">En pedidos</th><th class="num">Sin pedido</th><th>Stock de lo sin pedido</th><th>Estado</th><th></th></tr></thead><tbody id="tbRC"></tbody></table></div>
     </div>
@@ -253,7 +253,10 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 // P1 manual se conserva · P2 urgente · P3 reserva de cliente · P4 dentro de horizonte · P5 fuera de horizonte
 // Orden: prioridad → parte antes que pedido (y, en P3, la reserva sin pedido al final)
 //        → dentro antes que fuera de horizonte → fecha de entrega → fecha creación nota / fecha pedido → nº de documento
-// Lotes: solo stock MTS (los lotes MTO solo van al pedido para el que se fabricaron). Se elige el lote que cubra
+// Urgencia: un pedido urgente hace urgentes todas sus partes de carga.
+// Clientes: se reconocen por su código (codigoCliente); si alguno no lo tiene, por el nombre.
+// Lotes: un material MTO (maestro de materiales) no tiene stock común: cada lote va solo al pedido para el que se
+//        fabricó. En los materiales MTS se elige el lote que cubra
 //        entera la necesidad (si hay varios, el más antiguo); si ninguno la cubre, del más antiguo al más nuevo.
 //        Antigüedad = fecha de notificación (los lotes sin fecha, después y por ID de línea de stock).
 // =====================================================================================
@@ -282,23 +285,23 @@ function clasificador(S) {
   };
 }
 
-// Lote MTO: fabricado contra un pedido (stock.tipo 'MTO' y stock.pedidoId); solo puede ir a ese pedido y a sus partes.
-// Lote MTS (lo normal, también si no se indica tipo): stock común que se reparte entre todos.
-function esMTO(s) { return String(s.tipo || '').toUpperCase() === 'MTO'; }
-function loteUsable(s, pedidoId) { return !esMTO(s) || (pedidoId != null && s.pedidoId != null && String(s.pedidoId) === String(pedidoId)); }
+// Maestro de materiales: S.materiales = [{ material, tipo: 'MTS' | 'MTO' }]; un material que no esté es MTS
+function materialMTO(S, material) { return (S.materiales || []).some(m => m && m.material == material && String(m.tipo || '').toUpperCase() === 'MTO'); }
+// Un lote de un material MTO solo puede ir al pedido para el que se fabricó (stock.pedidoId) y a sus partes;
+// un lote MTO sin pedido es un error de planta y no se reserva a nadie
+function loteUsable(S, s, pedidoId) { return !materialMTO(S, s.material) || (pedidoId != null && s.pedidoId != null && String(s.pedidoId) === String(pedidoId)); }
+// Mismo cliente: por código si los dos lo tienen; si no, por el nombre
+function codigo(v) { return String(v ?? '').trim().toUpperCase(); }
+function mismoCliente(a, b) { return codigo(a.codigoCliente) && codigo(b.codigoCliente) ? codigo(a.codigoCliente) === codigo(b.codigoCliente) : codigo(a.cliente) === codigo(b.cliente); }
 // Lotes que puede usar una demanda de un material, del más antiguo al más nuevo
-// (los lotes MTO del propio pedido van primero: se fabricaron para él)
 function lotesEnOrden(S, material, pedidoId) {
-  return S.stock.filter(s => s.material == material && loteUsable(s, pedidoId)).sort((a, b) =>
-    ((esMTO(a) ? 0 : 1) - (esMTO(b) ? 0 : 1)) ||
+  return S.stock.filter(s => s.material == material && loteUsable(S, s, pedidoId)).sort((a, b) =>
     ((a.fechaNotificacion ? 0 : 1) - (b.fechaNotificacion ? 0 : 1)) ||
     (a.fechaNotificacion || '').localeCompare(b.fechaNotificacion || '') || String(a.id).localeCompare(String(b.id)));
 }
-// Uds ya expedidas al cliente contra una reserva
-function expedidoRC(rc) { return (rc.expediciones || []).reduce((a, e) => a + (e ? uds(e.cantidad) : 0), 0); }
 // Reservas de cliente vigentes (no vencidas), en el orden en que se aplican
 function reservasClienteVigentes(S, hoy) {
-  return (S.reservasCliente || []).filter(rc => rc && rc.cliente && rc.material && uds(rc.cantidad) > 0 && (!rc.hasta || rc.hasta >= hoy))
+  return (S.reservasCliente || []).filter(rc => rc && (codigo(rc.cliente) || codigo(rc.codigoCliente)) && rc.material && uds(rc.cantidad) > 0 && (!rc.hasta || rc.hasta >= hoy))
     .sort((a, b) => (a.desde || '').localeCompare(b.desde || '') || (a.hasta || '').localeCompare(b.hasta || '') || String(a.id).localeCompare(String(b.id)));
 }
 const SIN_FECHA = '9999-12-31'; // una línea sin fecha va detrás de todas las que tienen fecha
@@ -318,37 +321,44 @@ function construirDemandas(S, hoy = fechaHoy()) {
     const ps = partesDe(S, p.id);
     if (ps.length) {
       ps.forEach(x => {
-        const urg = !!x.urgente, pr = k.prioridad(p, x.fechaEntrega, urg);
-        D.push({ prio: pr, sub: k.sub(x.fechaEntrega), grupo: 0, t: 'PARTE', id: x.id, ped: p.id, mat: p.material, cliente: p.cliente, cant: uds(x.cantidad), f1: x.fechaEntrega, f2: x.fechaCreacion, desc: x.numero, regla: regla('PARTE', urg, pr) });
+        const urg = !!x.urgente || !!p.urgente, pr = k.prioridad(p, x.fechaEntrega, urg);
+        D.push({ prio: pr, sub: k.sub(x.fechaEntrega), grupo: 0, t: 'PARTE', id: x.id, ped: p.id, mat: p.material, cliente: p.cliente, codigoCliente: p.codigoCliente, cant: uds(x.cantidad), f1: x.fechaEntrega, f2: x.fechaCreacion, desc: x.numero, regla: regla('PARTE', urg, pr) });
       });
       const resto = uds(p.cantidad) - sumaPartes(S, p.id);
       if (resto > 0) {
         const urg = !!p.urgente, pr = k.prioridad(p, p.fechaEntrega, urg);
-        D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, ped: p.id, mat: p.material, cliente: p.cliente, cant: resto, f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero + ' (resto)', regla: regla('RESTO', urg, pr) });
+        D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, ped: p.id, mat: p.material, cliente: p.cliente, codigoCliente: p.codigoCliente, cant: resto, f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero + ' (resto)', regla: regla('RESTO', urg, pr) });
       }
     } else {
       const urg = !!p.urgente, pr = k.prioridad(p, p.fechaEntrega, urg);
-      D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, ped: p.id, mat: p.material, cliente: p.cliente, cant: uds(p.cantidad), f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero, regla: regla('PEDIDO', urg, pr) });
+      D.push({ prio: pr, sub: k.sub(p.fechaEntrega), grupo: 1, t: 'PEDIDO', id: p.id, ped: p.id, mat: p.material, cliente: p.cliente, codigoCliente: p.codigoCliente, cant: uds(p.cantidad), f1: p.fechaEntrega, f2: p.fechaPedido, desc: p.numero, regla: regla('PEDIDO', urg, pr) });
     }
   });
   D.sort(ordenDemandas);
 
-  // Reservas de cliente (P3): primero se descuenta lo ya expedido al cliente contra la reserva; después la consumen
-  // sus pedidos y partes de ese material con entrega dentro del periodo (en el orden anterior). Lo consumido de un
-  // no urgente sube a P3 y lo que sobra queda reservado para el cliente sin pedido.
+  // Reservas de cliente (P3): primero se descuenta lo ya expedido al cliente (tabla S.expediciones: mismo cliente y
+  // material, con fecha dentro del periodo; cada expedición cuenta una sola vez); después la consumen sus pedidos y
+  // partes de ese material con entrega dentro del periodo (en el orden anterior). Lo consumido de un no urgente sube
+  // a P3 y lo que sobra queda reservado para el cliente sin pedido.
+  const enPeriodo = (rc, f) => !((rc.desde && (!f || f < rc.desde)) || (rc.hasta && (!f || f > rc.hasta)));
+  const expRestante = new Map((S.expediciones || []).filter(e => e && uds(e.cantidad) > 0).map(e => [e, uds(e.cantidad)]));
+  const expOrden = [...expRestante.keys()].sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
   const consumo = new Map(), sinPedido = [], infoRC = new Map();
-  reservasClienteVigentes(S, hoy).forEach(rc => {
-    const expedido = expedidoRC(rc);
-    let cupo = Math.max(0, uds(rc.cantidad) - expedido);
+  reservasClienteVigentes(S, hoy).filter(rc => !materialMTO(S, rc.material)).forEach(rc => {
+    let cupo = uds(rc.cantidad), expedido = 0;
+    expOrden.forEach(e => {
+      if (cupo <= 0 || !mismoCliente(e, rc) || e.material != rc.material || !enPeriodo(rc, e.fecha)) return;
+      const q = Math.min(cupo, expRestante.get(e));
+      if (q > 0) { expRestante.set(e, expRestante.get(e) - q); cupo -= q; expedido += q; }
+    });
     D.forEach(d => {
-      if (cupo <= 0 || d.cliente !== rc.cliente || d.mat != rc.material) return;
-      if ((rc.desde && (!d.f1 || d.f1 < rc.desde)) || (rc.hasta && (!d.f1 || d.f1 > rc.hasta))) return;
+      if (cupo <= 0 || !mismoCliente(d, rc) || d.mat != rc.material || !enPeriodo(rc, d.f1)) return;
       const ya = consumo.get(d) || 0, q = Math.min(cupo, d.cant - ya);
       if (q > 0) { consumo.set(d, ya + q); cupo -= q; }
     });
-    infoRC.set(rc.id, { expedido: Math.min(expedido, uds(rc.cantidad)), consumido: Math.max(0, uds(rc.cantidad) - expedido) - cupo, sinPedido: cupo });
-    if (cupo > 0) sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material, cliente: rc.cliente, cant: cupo, objetivo: cupo,
-      f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + rc.cliente, regla: 'P3: reserva de cliente sin pedido; después de urgentes y antes de P4/P5' });
+    infoRC.set(rc.id, { expedido, consumido: uds(rc.cantidad) - expedido - cupo, sinPedido: cupo });
+    if (cupo > 0) sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material, cliente: rc.cliente, codigoCliente: rc.codigoCliente, cant: cupo, objetivo: cupo,
+      f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + [rc.codigoCliente, rc.cliente].filter(v => codigo(v)).join(' · '), regla: 'P3: reserva de cliente sin pedido; después de urgentes y antes de P4/P5' });
   });
   const out = [];
   D.forEach(d => {
@@ -392,7 +402,7 @@ const DIAS_RIESGO = 7;
 const PALET_DEFECTO = 2500; // uds por palet propuestas si el material aún no tiene las suyas
 const $ = id => document.getElementById(id);
 
-function vacio() { return { settings: { horizonP4: '', udsPorPalet: {} }, pedidos: [], partes: [], stock: [], reservas: [], reservasCliente: [] }; }
+function vacio() { return { settings: { horizonP4: '', udsPorPalet: {} }, pedidos: [], partes: [], stock: [], reservas: [], reservasCliente: [], materiales: [], expediciones: [] }; }
 // Completa lo que falte y descarta elementos que no sean objetos (datos antiguos o dañados)
 function normalizar(s) {
   const obj = x => x && typeof x === 'object';
@@ -400,8 +410,13 @@ function normalizar(s) {
   s.settings = obj(s.settings) ? s.settings : {};
   s.settings.horizonP4 = s.settings.horizonP4 || '';
   s.settings.udsPorPalet = obj(s.settings.udsPorPalet) ? s.settings.udsPorPalet : {};
-  ['pedidos', 'partes', 'stock', 'reservas', 'reservasCliente'].forEach(k => { s[k] = Array.isArray(s[k]) ? s[k].filter(obj) : []; });
-  s.reservasCliente.forEach(rc => { rc.expediciones = Array.isArray(rc.expediciones) ? rc.expediciones.filter(obj) : []; });
+  ['pedidos', 'partes', 'stock', 'reservas', 'reservasCliente', 'materiales', 'expediciones'].forEach(k => { s[k] = Array.isArray(s[k]) ? s[k].filter(obj) : []; });
+  // Datos de versiones anteriores: expediciones apuntadas en la reserva → tabla de expediciones; tipo MTO del lote → maestro de materiales
+  s.reservasCliente.forEach(rc => {
+    if (Array.isArray(rc.expediciones)) rc.expediciones.filter(obj).forEach(e => { if (!s.expediciones.some(x => x.id === e.id)) s.expediciones.push({ ...e, codigoCliente: rc.codigoCliente, cliente: rc.cliente, material: rc.material }); });
+    delete rc.expediciones;
+  });
+  s.stock.forEach(st => { if (String(st.tipo || '').toUpperCase() === 'MTO' && !s.materiales.some(m => m.material == st.material)) s.materiales.push({ material: st.material, tipo: 'MTO' }); delete st.tipo; });
   // misma normalización que la pantalla de planificación
   s.pedidos.forEach(p => { p.cliente = p.cliente || 'SIN CLIENTE'; });
   s.stock.forEach(st => { st.lote = st.lote || st.id; st.nombre = st.nombre || ''; });
@@ -413,7 +428,7 @@ function cargar() {
   return normalizar(s);
 }
 let S = cargar();
-let ABIERTA_EXP = null; // reserva de cliente con el formulario de expedición abierto
+let ABIERTA_EXP = null; // reserva de cliente con sus expediciones desplegadas
 function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { aviso('No se ha podido guardar en este navegador'); } }
 // Si la pantalla de planificación guarda algo, se recarga aquí al momento
 window.addEventListener('storage', e => { if (e.key === KEY) { S = cargar(); render(); } });
@@ -426,6 +441,8 @@ function hoyISO(dias = 0) { const d = new Date(); d.setDate(d.getDate() + dias);
 function pct(a, b) { return b > 0 ? Math.floor(a * 100 / b) : 0; }
 let tToast;
 function aviso(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(tToast); tToast = setTimeout(() => el.style.opacity = 0, 3200); }
+// Cliente en pantalla: código · nombre
+function cliTxt(o) { return [o.codigoCliente, o.cliente].map(v => String(v ?? '').trim()).filter(Boolean).join(' · ') || '—'; }
 function uniq(a) { return [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y))); }
 const suma = (a, f) => a.reduce((t, x) => t + f(x), 0);
 function opciones(vals, sel, txtTodos) {
@@ -445,7 +462,7 @@ function picoDe(uds, f) {
   const enteros = Math.floor(uds / f), resto = uds - enteros * f;
   return resto > 0 ? { enteros, resto, abajo: enteros * f, arriba: (enteros + 1) * f } : null;
 }
-const VALIDAR = { m: () => validarManual(), rc: () => validarRC(), ex: () => validarExp() };
+const VALIDAR = { m: () => validarManual(), rc: () => validarRC() };
 function qtyFactor(px) { const v = +$(px + 'Factor').value; return v > 0 ? v : 0; }
 function qtyDesdeUds(px) {
   const f = qtyFactor(px), u = +$(px + 'Uds').value;
@@ -523,7 +540,7 @@ function analizar() {
     const info = D.infoRC.get(rc.id) || { expedido: 0, consumido: 0, sinPedido: 0 };
     const vigente = !rc.hasta || rc.hasta >= hoy;
     const asignado = suma(res.filter(r => r.destinoTipo === 'CLIENTE' && r.destinoId == rc.id && matLote(r) == rc.material), r => ef.get(r) || 0);
-    return { rc, vigente, expedido: expedidoRC(rc), consumido: vigente ? info.consumido : 0, sinPedido: vigente ? info.sinPedido : 0, asignado };
+    return { rc, vigente, expedido: vigente ? info.expedido : 0, consumido: vigente ? info.consumido : 0, sinPedido: vigente ? info.sinPedido : 0, asignado };
   });
   return { D, lineas, linea, estado, pedidos, mats, rcs };
 }
@@ -551,7 +568,7 @@ function renderKPIs(A) {
   $('kpisAlg').innerHTML = [
     ['p1', 'Reservado a mano', palK(palMan), '', `${pl(man.length, 'reserva manual', 'reservas manuales')} · ${fmt(suma(man, r => +r.cantidad || 0))} uds`, '', 'kP1'],
     ['p2', 'Urgentes sin cubrir', urg.length ? `${urgSin.length} / ${urg.length}` : '0', `${palK(palUrg)} sin cubrir`, 'Partes de carga y pedidos urgentes sin todo su stock', urgSin.length ? 'mal' : 'ok', 'kP2'],
-    ['p3', 'Reservado para clientes', palK(palRC), `${palK(palRC + palExp)} contando lo expedido`, rcVig.length ? `${pl(rcVig.length, 'reserva activa', 'reservas activas')} de ${pl(uniq(rcVig.map(x => x.rc.cliente)).length, 'cliente', 'clientes')} · ${palK(palExp)} ya expedidos` : 'No hay reservas de cliente activas', '', 'kP3'],
+    ['p3', 'Reservado para clientes', palK(palRC), `${palK(palRC + palExp)} contando lo expedido`, rcVig.length ? `${pl(rcVig.length, 'reserva activa', 'reservas activas')} de ${pl(uniq(rcVig.map(x => codigo(x.rc.codigoCliente) || codigo(x.rc.cliente))).length, 'cliente', 'clientes')} · ${palK(palExp)} ya expedidos` : 'No hay reservas de cliente activas', '', 'kP3'],
   ].map(tarjeta).join('');
   // KPIs de servicio: solo partes de carga con entrega en los próximos días y cobertura de la cartera
   const partes = L.filter(d => d.t === 'PARTE' && d.f1 && d.f1 <= limite);
@@ -584,7 +601,7 @@ function lineasQuePierden(antes, despues, excluir = new Set()) {
     vistas.add(k); return true;
   }).map(d => ({ d, menos: reservadoDestino(antes, d.t, d.id) - reservadoDestino(despues, d.t, d.id) })).filter(x => x.menos > 0);
 }
-function nombreLinea(d) { return d.t === 'PARTE' ? `parte ${d.desc}` : d.t === 'CLIENTE' ? `reserva de ${d.cliente}` : d.desc.replace(' (resto)', ' (sin parte)'); }
+function nombreLinea(d) { return d.t === 'PARTE' ? `parte ${d.desc}` : d.t === 'CLIENTE' ? `reserva de ${cliTxt(d)}` : d.desc.replace(' (resto)', ' (sin parte)'); }
 function confirmarPerdidas(pierden, que) {
   return !pierden.length || confirm(`${que} quitará stock a:\n` + pierden.slice(0, 8).map(x => `· ${nombreLinea(x.d)} (${etiquetaPrio(x.d.prio)}): −${fmt(x.menos)} uds`).join('\n') +
     (pierden.length > 8 ? `\n· y ${pierden.length - 8} más` : '') + '\n\n¿Continuar igualmente?');
@@ -598,12 +615,12 @@ function simular(cambio) { const sim = JSON.parse(JSON.stringify(S)); cambio(sim
 function destinos() {
   const out = [];
   S.pedidos.forEach(p => {
-    const ps = partesDe(S, p.id), base = { cliente: p.cliente, material: p.material, ped: p.id };
-    if (!ps.length) out.push({ ...base, t: 'PEDIDO', id: p.id, grupo: 'Pedidos', cant: +p.cantidad || 0, txt: `${p.numero} · ${p.cliente} · ${p.material}` });
+    const ps = partesDe(S, p.id), base = { cliente: cliTxt(p), material: p.material, ped: p.id };
+    if (!ps.length) out.push({ ...base, t: 'PEDIDO', id: p.id, grupo: 'Pedidos', cant: +p.cantidad || 0, txt: `${p.numero} · ${cliTxt(p)} · ${p.material}` });
     else {
-      ps.forEach(x => out.push({ ...base, t: 'PARTE', id: x.id, grupo: 'Partes de carga', cant: +x.cantidad || 0, txt: `${x.numero} (de ${p.numero}) · ${p.cliente} · ${p.material}` }));
+      ps.forEach(x => out.push({ ...base, t: 'PARTE', id: x.id, grupo: 'Partes de carga', cant: +x.cantidad || 0, txt: `${x.numero} (de ${p.numero}) · ${cliTxt(p)} · ${p.material}` }));
       const resto = (+p.cantidad || 0) - suma(ps, x => +x.cantidad || 0);
-      if (resto > 0) out.push({ ...base, t: 'PEDIDO', id: p.id, grupo: 'Pedidos con partes: uds aún sin parte de carga', cant: resto, txt: `${p.numero} · ${p.cliente} · ${p.material} · ${fmt(resto)} uds sin parte` });
+      if (resto > 0) out.push({ ...base, t: 'PEDIDO', id: p.id, grupo: 'Pedidos con partes: uds aún sin parte de carga', cant: resto, txt: `${p.numero} · ${cliTxt(p)} · ${p.material} · ${fmt(resto)} uds sin parte` });
     }
   });
   out.forEach(d => {
@@ -637,10 +654,10 @@ function renderFormManual() {
     let txt, mat = null, avisoTxt = '';
     if (r.destinoTipo === 'PARTE') {
       const x = S.partes.find(y => y.id == r.destinoId), p = x && S.pedidos.find(y => y.id == x.pedidoId);
-      txt = x ? `Parte ${x.numero}${p ? ' · ' + p.cliente : ''}` : 'Parte eliminada'; mat = p && p.material;
+      txt = x ? `Parte ${x.numero}${p ? ' · ' + cliTxt(p) : ''}` : 'Parte eliminada'; mat = p && p.material;
     } else {
       const p = S.pedidos.find(y => y.id == r.destinoId);
-      txt = p ? `Pedido ${p.numero} · ${p.cliente}` : 'Pedido eliminado'; mat = p && p.material;
+      txt = p ? `Pedido ${p.numero} · ${cliTxt(p)}` : 'Pedido eliminado'; mat = p && p.material;
       if (p) { const ps = partesDe(S, p.id); if (ps.length && (+p.cantidad || 0) - suma(ps, x => +x.cantidad || 0) <= 0) avisoTxt = 'sin efecto: el pedido está entero en partes de carga'; }
     }
     const ex = exceso.get(r.destinoTipo + ':' + r.destinoId);
@@ -655,10 +672,10 @@ function destinoSel() { const v = $('mDestino').value; if (!v) return null; cons
 function actualizarFormManual() {
   const d = destinoSel(), lsel = $('mLote').value;
   if (!d) { $('mLote').innerHTML = '<option value="">Primero elige la parte de carga o el pedido</option>'; qtyMaterial('m', ''); return; }
-  const lotes = lotesEnOrden(S, d.material, d.ped); // solo MTS y los MTO fabricados para este pedido
+  const lotes = lotesEnOrden(S, d.material, d.ped); // material MTS: todos sus lotes; material MTO: solo los fabricados para este pedido
   $('mLote').innerHTML = lotes.length ? '<option value="">Selecciona lote…</option>' + lotes.map(s => {
     const l = libreParaManual(s.id), auto = reservadoLote(S.reservas, s.id, 'AUTO');
-    return `<option value="${esc(s.id)}" ${l <= 0 ? 'disabled' : ''}>${esc(s.lote)}${esMTO(s) ? ' · MTO de este pedido' : ''}${s.fechaNotificacion ? ' · notif. ' + fecha(s.fechaNotificacion) : ''} · ${fmt(Math.max(0, l))} reservables a mano${auto > 0 && l > 0 ? ` (${fmt(Math.min(auto, l))} ahora en automáticas)` : ''}</option>`;
+    return `<option value="${esc(s.id)}" ${l <= 0 ? 'disabled' : ''}>${esc(s.lote)}${materialMTO(S, s.material) ? ' · MTO de este pedido' : ''}${s.fechaNotificacion ? ' · notif. ' + fecha(s.fechaNotificacion) : ''} · ${fmt(Math.max(0, l))} reservables a mano${auto > 0 && l > 0 ? ` (${fmt(Math.min(auto, l))} ahora en automáticas)` : ''}</option>`;
   }).join('') : `<option value="">No hay lotes de ${esc(d.material)}</option>`;
   if (lsel && [...$('mLote').options].some(o => o.value === lsel && !o.disabled)) $('mLote').value = lsel;
   else { const ok = [...$('mLote').options].filter(o => o.value && !o.disabled); if (ok.length === 1) $('mLote').value = ok[0].value; }
@@ -706,16 +723,16 @@ function liberarManual(id) {
 }
 
 // ---------------------------------------------------------------------------------
-// P2 · Urgentes: marcar partes de carga y pedidos (al marcar un pedido se marcan también sus partes)
+// P2 · Urgentes: marcar partes de carga y pedidos (las partes de un pedido urgente heredan la urgencia)
 // ---------------------------------------------------------------------------------
 function itemsP2() {
   const it = [];
   S.pedidos.forEach(p => {
     const ps = partesDe(S, p.id);
-    it.push({ t: 'PEDIDO', id: p.id, pedidoId: p.id, cliente: p.cliente, material: p.material, urgente: !!p.urgente && ps.every(x => x.urgente),
-      txt: `Pedido ${p.numero} · ${p.cliente} · ${p.material} · ${fmt(p.cantidad)} uds${ps.length ? ` · todo el pedido (${ps.length} parte${ps.length > 1 ? 's' : ''} de carga)` : ''}` });
-    ps.forEach(x => it.push({ t: 'PARTE', id: x.id, pedidoId: p.id, cliente: p.cliente, material: p.material, urgente: !!x.urgente,
-      txt: `Parte ${x.numero} (de ${p.numero}) · ${p.cliente} · ${p.material} · ${fmt(x.cantidad)} uds` }));
+    it.push({ t: 'PEDIDO', id: p.id, pedidoId: p.id, cliente: cliTxt(p), material: p.material, urgente: !!p.urgente,
+      txt: `Pedido ${p.numero} · ${cliTxt(p)} · ${p.material} · ${fmt(p.cantidad)} uds${ps.length ? ` · todo el pedido (${ps.length} parte${ps.length > 1 ? 's' : ''} de carga)` : ''}` });
+    ps.forEach(x => it.push({ t: 'PARTE', id: x.id, pedidoId: p.id, cliente: cliTxt(p), material: p.material, urgente: !!x.urgente || !!p.urgente,
+      txt: `Parte ${x.numero} (de ${p.numero}) · ${cliTxt(p)} · ${p.material} · ${fmt(x.cantidad)} uds` }));
   });
   return it;
 }
@@ -746,11 +763,10 @@ function renderP2(A = analizar()) {
   // Tabla de control: pedidos marcados (con sus partes) y partes marcadas sueltas
   const filas = [];
   A.pedidos.filter(x => x.p.urgente).forEach(x => {
-    const ps = partesDe(S, x.p.id), sinMarcar = ps.filter(y => !y.urgente).length, notas = [];
-    if (sinMarcar) notas.push([`${sinMarcar} parte${sinMarcar > 1 ? 's' : ''} sin marcar`, 'warn', 'Partes añadidas después o desmarcadas: no son urgentes']);
+    const ps = partesDe(S, x.p.id), notas = [];
     if (x.man > 0) notas.push(['Manual', 'p1']);
     if (x.ds.some(d => d.manNoValida > 0)) notas.push(['Manual no válida', 'warn']);
-    filas.push({ pos: x.pos, t: 'PEDIDO', id: x.p.id, tipo: ps.length ? `Pedido (${ps.length} parte${ps.length > 1 ? 's' : ''})` : 'Pedido', doc: x.p.numero, cliente: x.p.cliente, material: x.p.material,
+    filas.push({ pos: x.pos, t: 'PEDIDO', id: x.p.id, tipo: ps.length ? `Pedido (${ps.length} parte${ps.length > 1 ? 's' : ''})` : 'Pedido', doc: x.p.numero, cliente: cliTxt(x.p), material: x.p.material,
       entrega: x.p.fechaEntrega, cant: x.cant, cub: x.cub, estado: x.estado, notas });
   });
   S.partes.filter(y => y.urgente).forEach(y => {
@@ -758,7 +774,7 @@ function renderP2(A = analizar()) {
     if (!p || p.urgente) return;
     const d = A.linea('PARTE', y.id) || { cant: +y.cantidad || 0, cub: 0, pos: null, man: 0 }, notas = [];
     if (d.man > 0) notas.push(['Manual', 'p1']);
-    filas.push({ pos: d.pos, t: 'PARTE', id: y.id, tipo: 'Parte de carga', doc: `${y.numero}`, sub: `de ${p.numero}`, cliente: p.cliente, material: p.material,
+    filas.push({ pos: d.pos, t: 'PARTE', id: y.id, tipo: 'Parte de carga', doc: `${y.numero}`, sub: `de ${p.numero}`, cliente: cliTxt(p), material: p.material,
       entrega: y.fechaEntrega, cant: d.cant, cub: d.cub, estado: A.estado(d.cub, d.cant), notas });
   });
   filas.sort((a, b) => (a.pos || 9e9) - (b.pos || 9e9));
@@ -809,22 +825,28 @@ function quitarUrgente(t, id) {
 // P3 · Reserva de cliente
 // ---------------------------------------------------------------------------------
 function cambiarMaterialRC() { qtyMaterial('rc', $('rcMaterial').value); }
+// Clientes conocidos (de los pedidos): código → nombre
+function clientesConocidos() { const m = new Map(); S.pedidos.forEach(p => { const c = codigo(p.codigoCliente); if (c && !m.has(c)) m.set(c, p.cliente || ''); }); return m; }
+function cambiarCodigoRC() { const n = clientesConocidos().get(codigo($('rcCodigo').value)); if (n) $('rcCliente').value = n; validarRC(); }
 function validarRC() {
-  const cli = $('rcCliente').value.trim(), mat = $('rcMaterial').value, d1 = $('rcDesde').value, d2 = $('rcHasta').value, u = +$('rcUds').value;
+  const cli = codigo($('rcCodigo').value), mat = $('rcMaterial').value, d1 = $('rcDesde').value, d2 = $('rcHasta').value, u = +$('rcUds').value;
   let err = '';
-  if (d1 && d2 && d2 < d1) err = 'La fecha "hasta" no puede ser anterior a "desde".';
+  if (mat && materialMTO(S, mat)) err = `${mat} es un material MTO: se fabrica contra pedido y no admite reserva de cliente.`;
+  else if (d1 && d2 && d2 < d1) err = 'La fecha "hasta" no puede ser anterior a "desde".';
   else if (d2 && d2 < hoyISO()) err = 'El periodo ya ha terminado.';
   else if ($('rcUds').value !== '' && (!(u > 0) || !Number.isInteger(u))) err = 'La cantidad debe ser un número entero de uds mayor que 0.';
   $('rcError').textContent = err;
   if (mat) {
-    const libre = suma(S.stock.filter(s => s.material == mat && !esMTO(s)), s => Math.max(0, (+s.cantidad || 0) - reservadoLote(S.reservas, s.id))), f = qtyFactor('rc');
+    const libre = suma(S.stock.filter(s => s.material == mat), s => Math.max(0, (+s.cantidad || 0) - reservadoLote(S.reservas, s.id))), f = qtyFactor('rc');
     $('rcAyuda').textContent = `${mat}: ${fmt(libre)} uds libres ahora${f ? ' (' + txtPal(libre / f) + ')' : ''}. Si no basta, la reserva toma stock de pedidos P4 y P5; nunca de urgentes ni de reservas manuales. El sistema elige los lotes MTS: el que cubra entero y, si hay varios, el más antiguo.`;
   }
   $('rcGuardar').disabled = !cli || !mat || !d1 || !d2 || !(u > 0) || !!err;
 }
 function renderRC(A) {
   const mats = uniq([...S.stock.map(s => s.material), ...S.pedidos.map(p => p.material)]), sel = $('rcMaterial').value;
-  $('rcMaterial').innerHTML = opciones(mats.map(m => [m, m]), sel, 'Selecciona material…');
+  $('rcMaterial').innerHTML = opciones(mats.map(m => [m, materialMTO(S, m) ? m + ' (MTO: sin reserva de cliente)' : m]), sel, 'Selecciona material…');
+  const conocidos = clientesConocidos();
+  $('dlCodigos').innerHTML = [...conocidos].sort((a, b) => a[0].localeCompare(b[0])).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
   $('dlClientes').innerHTML = uniq(S.pedidos.map(p => p.cliente)).map(c => `<option value="${esc(c)}">`).join('');
   if (!$('rcDesde').value) $('rcDesde').value = hoyISO();
   if (!$('rcHasta').value) $('rcHasta').value = hoyISO(30);
@@ -835,85 +857,59 @@ function renderRC(A) {
       : sinPedido === 0 ? '<span class="badge ok">Cubierta por pedidos y expediciones</span>'
       : asignado >= sinPedido ? '<span class="badge ok">Con stock</span>' : `<span class="badge warn">Faltan ${fmt(sinPedido - asignado)}</span>`;
     const abierta = ABIERTA_EXP === rc.id;
-    let h = `<tr><td><b>${esc(rc.cliente)}</b><br><small class="muted">${esc(rc.material)}</small></td><td>${fecha(rc.desde)}<br><small class="muted">a ${fecha(rc.hasta)}</small></td>` +
+    let h = `<tr><td><b>${esc(cliTxt(rc))}</b><br><small class="muted">${esc(rc.material)}</small></td><td>${fecha(rc.desde)}<br><small class="muted">a ${fecha(rc.hasta)}</small></td>` +
       `<td class="num">${uds(+rc.cantidad, rc.material)}</td><td class="num">${expedido ? uds(expedido, rc.material) : '0'}</td><td class="num">${vigente ? fmt(consumido) : '—'}</td><td class="num">${vigente ? uds(sinPedido, rc.material) : '—'}</td>` +
       `<td>${vigente && sinPedido ? barra(asignado, sinPedido) : '<span class="muted">—</span>'}</td><td>${est}</td>` +
-      `<td><div class="acciones"><button class="secondary mini" type="button" data-id="${esc(rc.id)}" onclick="abrirExp(this.dataset.id)">${abierta ? 'Cerrar' : 'Expedición'}</button><button class="danger mini" type="button" data-id="${esc(rc.id)}" onclick="quitarRC(this.dataset.id)">Quitar</button></div></td></tr>`;
+      `<td><div class="acciones"><button class="secondary mini" type="button" data-id="${esc(rc.id)}" onclick="abrirExp(this.dataset.id)">${abierta ? 'Ocultar' : 'Expediciones'}</button><button class="danger mini" type="button" data-id="${esc(rc.id)}" onclick="quitarRC(this.dataset.id)">Quitar</button></div></td></tr>`;
     if (abierta) {
-      const lista = (rc.expediciones || []).map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds <button class="mini" type="button" style="padding:0 4px;background:none;color:var(--r)" title="Borrar" data-rc="${esc(rc.id)}" data-id="${esc(e.id)}" onclick="quitarExp(this.dataset.rc,this.dataset.id)">×</button></span>`).join('') || '<span class="muted">Sin expediciones registradas.</span>';
-      h += `<tr class="expfila"><td colspan="9"><div class="expform" data-rc="${esc(rc.id)}"><div><label for="exFecha">Fecha expedición</label><input id="exFecha" type="date" value="${hoyISO() < (rc.hasta || '9999') ? hoyISO() : rc.hasta}" oninput="validarExp()"></div>` +
-        `<div><label for="exUds">Uds expedidas</label><input id="exUds" type="number" min="1" step="1" oninput="qtyDesdeUds('ex')"></div><div><label for="exPal">Palets</label><input id="exPal" type="number" min="0" step="0.01" oninput="qtyDesdePal('ex')"></div>` +
-        `<div><label for="exFactor">Uds por palet</label><input id="exFactor" type="number" min="1" step="1" value="${factorDe(rc.material)}" oninput="qtyDesdeUds('ex')"></div>` +
-        `<div style="width:auto"><button class="primary" type="button" id="exGuardar" data-id="${esc(rc.id)}" onclick="guardarExp(this.dataset.id)">Registrar expedición</button></div></div>` +
-        `<div class="pico" id="exPico" hidden style="margin-top:8px"></div><div class="error" id="exError"></div><div class="ayuda">Lo expedido al cliente dentro del periodo descuenta de la reserva. Registradas: ${lista}</div></td></tr>`;
+      const exps = expedicionesDe(rc);
+      const lista = exps.map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds${e.albaran ? ' · ' + esc(e.albaran) : ''}</span>`).join('') || '<span class="muted">Ninguna expedición de este cliente y material dentro del periodo.</span>';
+      h += `<tr class="expfila"><td colspan="9"><div class="ayuda">Expediciones registradas automáticamente al expedir el material (mismo cliente y material, dentro del periodo): ${lista}` +
+        `${vigente && exps.length ? `<br>Descuentan ${fmt(expedido)} uds de esta reserva${expedido < suma(exps, e => +e.cantidad || 0) ? ' (cada expedición cuenta una sola vez: el resto ya lo descontó otra reserva o supera la cantidad reservada)' : ''}.` : ''}</div></td></tr>`;
     }
     return h;
   }).join('') : '<tr><td colspan="9" class="empty">No hay reservas de cliente.</td></tr>';
-  if (ABIERTA_EXP && $('exUds')) qtyDesdeUds('ex');
+}
+// Expediciones de la tabla que pueden descontar de una reserva de cliente: mismo cliente y material, dentro del periodo
+function expedicionesDe(rc) {
+  return S.expediciones.filter(e => uds(e.cantidad) > 0 && mismoCliente(e, rc) && e.material == rc.material && e.fecha && !(rc.desde && e.fecha < rc.desde) && !(rc.hasta && e.fecha > rc.hasta))
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 }
 function guardarRC(e) {
   e.preventDefault();
   validarRC();
   if ($('rcGuardar').disabled) return;
   const mat = $('rcMaterial').value;
-  const rc = { id: nuevoId('RC'), cliente: $('rcCliente').value.trim().toUpperCase(), material: mat, cantidad: Math.round(+$('rcUds').value),
-    desde: $('rcDesde').value, hasta: $('rcHasta').value, expediciones: [], creada: new Date().toISOString(), origen: 'COMERCIAL' };
+  const rc = { id: nuevoId('RC'), codigoCliente: codigo($('rcCodigo').value), cliente: $('rcCliente').value.trim().toUpperCase(), material: mat, cantidad: Math.round(+$('rcUds').value),
+    desde: $('rcDesde').value, hasta: $('rcHasta').value, creada: new Date().toISOString(), origen: 'COMERCIAL' };
   const pierden = lineasQuePierden(calcularReservas(S).reservas, simular(sim => sim.reservasCliente.push(rc)));
-  if (!confirmarPerdidas(pierden, `La reserva para ${rc.cliente}`)) return;
+  if (!confirmarPerdidas(pierden, `La reserva para ${cliTxt(rc)}`)) return;
   recordarFactor('rc', mat);
   S.reservasCliente.push(rc);
   $('rcUds').value = ''; $('rcPal').value = '';
   ejecutar(false);
-  aviso(`Reservadas ${fmt(rc.cantidad)} uds${txtPalets(rc.cantidad, mat) ? ' (' + txtPalets(rc.cantidad, mat) + ')' : ''} de ${mat} para ${rc.cliente}`);
+  aviso(`Reservadas ${fmt(rc.cantidad)} uds${txtPalets(rc.cantidad, mat) ? ' (' + txtPalets(rc.cantidad, mat) + ')' : ''} de ${mat} para ${cliTxt(rc)}`);
 }
 function quitarRC(id) {
   const rc = S.reservasCliente.find(x => x.id == id); if (!rc) return;
-  if (!confirm(`¿Quitar la reserva de ${fmt(rc.cantidad)} uds de ${rc.material} para ${rc.cliente}?`)) return;
+  if (!confirm(`¿Quitar la reserva de ${fmt(rc.cantidad)} uds de ${rc.material} para ${cliTxt(rc)}?`)) return;
   S.reservasCliente = S.reservasCliente.filter(x => x.id != id);
   if (ABIERTA_EXP === id) ABIERTA_EXP = null;
   ejecutar(false);
   aviso('Reserva de cliente quitada; el stock se ha recolocado');
 }
 function abrirExp(id) { ABIERTA_EXP = ABIERTA_EXP === id ? null : id; render(); }
-function validarExp() {
-  if (!$('exGuardar')) return;
-  const rc = S.reservasCliente.find(x => x.id == ABIERTA_EXP), f = $('exFecha').value, u = +$('exUds').value;
-  let err = '';
-  if (!f) err = 'Indica la fecha de la expedición.';
-  else if (f > hoyISO()) err = 'La fecha de expedición no puede ser futura.';
-  else if (rc && ((rc.desde && f < rc.desde) || (rc.hasta && f > rc.hasta))) err = 'La expedición tiene que estar dentro del periodo de la reserva.';
-  else if ($('exUds').value !== '' && (!(u > 0) || !Number.isInteger(u))) err = 'Las uds deben ser un número entero mayor que 0.';
-  $('exError').textContent = err;
-  $('exGuardar').disabled = !(u > 0) || !!err;
-}
-function guardarExp(id) {
-  validarExp();
-  if ($('exGuardar').disabled) return;
-  const rc = S.reservasCliente.find(x => x.id == id); if (!rc) return;
-  const q = +$('exUds').value;
-  recordarFactor('ex', rc.material);
-  rc.expediciones = rc.expediciones || [];
-  rc.expediciones.push({ id: nuevoId('EX'), fecha: $('exFecha').value, cantidad: q });
-  ejecutar(false);
-  aviso(`Registradas ${fmt(q)} uds expedidas a ${rc.cliente}: descuentan de su reserva`);
-}
-function quitarExp(rcId, id) {
-  const rc = S.reservasCliente.find(x => x.id == rcId); if (!rc) return;
-  if (!confirm('¿Borrar esta expedición?')) return;
-  rc.expediciones = (rc.expediciones || []).filter(e => e.id != id);
-  ejecutar(false);
-}
 
 // ---------------------------------------------------------------------------------
 // P4 · P5 · Horizonte y cobertura por cliente
 // ---------------------------------------------------------------------------------
 function cambiarHorizonte() { S.settings.horizonP4 = $('horizonte').value; guardar(); render(); aviso('Horizonte actualizado: pulsa Ejecutar algoritmo para aplicarlo'); }
 function renderClientes(A) {
-  const conRC = new Set(A.rcs.filter(x => x.vigente).map(x => x.rc.cliente));
-  $('tbCli').innerHTML = uniq(A.pedidos.map(x => x.p.cliente)).map(c => {
-    const ps = A.pedidos.filter(x => x.p.cliente === c);
+  const rcVig = A.rcs.filter(x => x.vigente).map(x => x.rc);
+  $('tbCli').innerHTML = uniq(A.pedidos.map(x => cliTxt(x.p))).map(c => {
+    const ps = A.pedidos.filter(x => cliTxt(x.p) === c);
     const uds = suma(ps, x => x.cant), cub = suma(ps, x => x.cub), urg = suma(ps, x => x.urgSinCubrir);
-    return `<tr><td><b>${esc(c)}</b>${conRC.has(c) ? ' <span class="badge p3" title="Tiene una reserva de cliente activa">P3</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${fmt(uds)}</td><td class="num">${fmt(cub)}</td><td>${barra(cub, uds)}</td><td class="num">${urg ? `<span class="badge bad">${urg}</span>` : '0'}</td></tr>`;
+    return `<tr><td><b>${esc(c)}</b>${rcVig.some(rc => mismoCliente(rc, ps[0].p)) ? ' <span class="badge p3" title="Tiene una reserva de cliente activa">P3</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${fmt(uds)}</td><td class="num">${fmt(cub)}</td><td>${barra(cub, uds)}</td><td class="num">${urg ? `<span class="badge bad">${urg}</span>` : '0'}</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="empty">Sin pedidos.</td></tr>';
 }
 
@@ -960,7 +956,7 @@ function exportar() {
 }
 function copiaValida(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.pedidos) || !Array.isArray(s.stock)) return false;
-  if (['partes', 'reservas', 'reservasCliente'].some(k => s[k] != null && !Array.isArray(s[k]))) return false;
+  if (['partes', 'reservas', 'reservasCliente', 'materiales', 'expediciones'].some(k => s[k] != null && !Array.isArray(s[k]))) return false;
   const obj = x => !!x && typeof x === 'object';
   const txt = v => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number';
   const uds = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(+v) && +v >= 0;
@@ -969,7 +965,9 @@ function copiaValida(s) {
     && (s.partes || []).every(x => obj(x) && txt(x.id) && txt(x.numero) && txt(x.pedidoId) && uds(x.cantidad) && dia(x.fechaCreacion) && dia(x.fechaEntrega))
     && s.stock.every(st => obj(st) && txt(st.id) && txt(st.material) && uds(st.cantidad) && dia(st.fechaNotificacion))
     && (s.reservas || []).every(r => obj(r) && txt(r.id) && txt(r.stockId) && txt(r.destinoId) && uds(r.cantidad))
-    && (s.reservasCliente || []).every(rc => obj(rc) && txt(rc.id) && txt(rc.cliente) && txt(rc.material) && uds(rc.cantidad) && dia(rc.desde) && dia(rc.hasta)
+    && (s.materiales || []).every(m => obj(m) && txt(m.material))
+    && (s.expediciones || []).every(e => obj(e) && txt(e.material) && (txt(e.codigoCliente) || txt(e.cliente)) && uds(e.cantidad) && dia(e.fecha))
+    && (s.reservasCliente || []).every(rc => obj(rc) && txt(rc.id) && (txt(rc.cliente) || txt(rc.codigoCliente)) && txt(rc.material) && uds(rc.cantidad) && dia(rc.desde) && dia(rc.hasta)
       && (rc.expediciones == null || (Array.isArray(rc.expediciones) && rc.expediciones.every(e => obj(e) && uds(e.cantidad) && dia(e.fecha)))));
 }
 function importar(ev) {
@@ -985,7 +983,7 @@ function importar(ev) {
       const previo = S; S = s; // se prueba en memoria antes de guardar nada
       try { analizar(); calcularReservas(S); destinos(); itemsP2(); } finally { S = previo; }
     } catch (e) { aviso('El archivo no es una copia válida de Ondupet: no se ha cambiado nada'); return; }
-    if ((S.pedidos.length || S.stock.length) && !confirm('Se sustituirán los pedidos, partes, stock y reservas de este navegador (también en la pantalla de planificación). ¿Importar la copia?')) return;
+    if ((S.pedidos.length || S.stock.length) && !confirm('Se sustituirán los pedidos, partes, stock, reservas y expediciones de este navegador (también en la pantalla de planificación). ¿Importar la copia?')) return;
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { aviso('No se ha podido guardar en este navegador'); return; }
     S = cargar(); render(); aviso('Copia importada');
   };
@@ -994,10 +992,11 @@ function importar(ev) {
 function cargarDemo() {
   if ((S.pedidos.length || S.stock.length) && !confirm('Se sustituirán los pedidos, partes, stock y reservas actuales por datos de ejemplo (también en la pantalla de planificación). ¿Continuar?')) return;
   const d = n => hoyISO(n);
-  const ped = (id, cliente, material, entrega, cantidad, urgente = false, fp = -10) => ({ id, numero: 'PV-2026-' + id.slice(2), cliente, fechaPedido: d(fp), fechaEntrega: d(entrega), material, cantidad, urgente });
+  const COD = { 'TRANSPORTES NORTE': 'C100', 'DISTRIBUCIONES SUR': 'C101', 'EMBALAJES LEVANTE': 'C102', 'CARTONAJES CENTRO': 'C103', 'PACKAGING ESTE': 'C104' };
+  const ped = (id, cliente, material, entrega, cantidad, urgente = false, fp = -10) => ({ id, numero: 'PV-2026-' + id.slice(2), codigoCliente: COD[cliente], cliente, fechaPedido: d(fp), fechaEntrega: d(entrega), material, cantidad, urgente });
   const parte = (id, pedidoId, entrega, cantidad, urgente = false, fc = -3) => ({ id, numero: 'NC-2026-' + id.slice(2), pedidoId, fechaCreacion: d(fc), fechaEntrega: d(entrega), cantidad, urgente });
   S = normalizar({
-    settings: { horizonP4: d(10), udsPorPalet: { 'ONDUPET-001': 2500, 'ONDUPET-002': 2500, 'ONDUPET-003': 2500 } },
+    settings: { horizonP4: d(10), udsPorPalet: { 'ONDUPET-001': 2500, 'ONDUPET-002': 2500, 'ONDUPET-003': 2500, 'ONDUPET-004': 2000 } },
     pedidos: [
       ped('PV1001', 'TRANSPORTES NORTE', 'ONDUPET-001', 7, 10000, false, -12),
       ped('PV1002', 'DISTRIBUCIONES SUR', 'ONDUPET-001', 20, 2500, false, -11),
@@ -1010,6 +1009,7 @@ function cargarDemo() {
       ped('PV1009', 'DISTRIBUCIONES SUR', 'ONDUPET-002', 9, 700, false, -4),
       ped('PV1010', 'PACKAGING ESTE', 'ONDUPET-003', 10, 1200, false, -3),
       ped('PV1011', 'PACKAGING ESTE', 'ONDUPET-003', 30, 400, false, -2),
+      ped('PV1012', 'CARTONAJES CENTRO', 'ONDUPET-004', 12, 2000, false, -2),
     ],
     partes: [
       parte('NC2001', 'PV1001', 3, 2500, true, -4),
@@ -1022,13 +1022,22 @@ function cargarDemo() {
       { id: 'ST-A2', lote: 'LOTE-A2', material: 'ONDUPET-001', nombre: 'Plancha Ondupet 001', cantidad: 5000, fechaNotificacion: d(-60) },
       { id: 'ST-B1', lote: 'LOTE-B1', material: 'ONDUPET-003', nombre: 'Plancha Ondupet 003', cantidad: 2500, fechaNotificacion: d(-20) },
       { id: 'ST-P1', lote: 'LOTE-P1', material: 'ONDUPET-002', nombre: 'Plancha Ondupet 002', cantidad: 2500, fechaNotificacion: d(-30) },
+      { id: 'ST-M1', lote: 'LOTE-M1', material: 'ONDUPET-004', nombre: 'Plancha Ondupet 004 (a medida)', cantidad: 2000, fechaNotificacion: d(-1), pedidoId: 'PV1012' },
+    ],
+    materiales: [
+      { material: 'ONDUPET-001', tipo: 'MTS' }, { material: 'ONDUPET-002', tipo: 'MTS' }, { material: 'ONDUPET-003', tipo: 'MTS' }, { material: 'ONDUPET-004', tipo: 'MTO' },
+    ],
+    expediciones: [
+      { id: 'EX-DEMO-1', fecha: d(-5), albaran: 'ALB-2026-0501', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 500 },
+      { id: 'EX-DEMO-2', fecha: d(-20), albaran: 'ALB-2026-0420', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 300 },
+      { id: 'EX-DEMO-3', fecha: d(-3), albaran: 'ALB-2026-0507', codigoCliente: 'C100', cliente: 'TRANSPORTES NORTE', material: 'ONDUPET-001', cantidad: 1000 },
     ],
     reservas: [
       { id: 'RM-DEMO-1', prioridad: 1, modo: 'MANUAL', stockId: 'ST-A1', material: 'ONDUPET-001', destinoTipo: 'PEDIDO', destinoId: 'PV1005', cantidad: 800, fechaOrden: 'MANUAL', regla: 'Reserva manual inquebrantable', origen: 'COMERCIAL' },
     ],
     reservasCliente: [
-      { id: 'RC-DEMO-1', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 5000, desde: d(-10), hasta: d(30), expediciones: [{ id: 'EX-DEMO-1', fecha: d(-5), cantidad: 500 }], creada: new Date().toISOString(), origen: 'COMERCIAL' },
-      { id: 'RC-DEMO-2', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-003', cantidad: 500, desde: d(0), hasta: d(60), expediciones: [], creada: new Date().toISOString(), origen: 'COMERCIAL' },
+      { id: 'RC-DEMO-1', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 5000, desde: d(-10), hasta: d(30), creada: new Date().toISOString(), origen: 'COMERCIAL' },
+      { id: 'RC-DEMO-2', codigoCliente: 'C200', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-003', cantidad: 500, desde: d(0), hasta: d(60), creada: new Date().toISOString(), origen: 'COMERCIAL' },
     ],
   });
   ABIERTA_EXP = null;
