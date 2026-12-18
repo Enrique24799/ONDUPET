@@ -241,7 +241,7 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 
   <!-- P3 · Reserva de cliente -->
   <section class="card" aria-labelledby="hP3">
-    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Stock de seguridad para un cliente y un periodo, aunque no tenga pedido: reserva la cantidad entera tras los urgentes. Lo expedido y sus pedidos del periodo no la descuentan; se muestran para hacer el seguimiento. Solo materiales MTS.</span></div>
+    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Stock de seguridad para un cliente y un periodo, aunque no tenga pedido: reserva la cantidad entera tras los urgentes. Los pedidos del cliente con entrega en el periodo también pasan a P3 (antes que P4/P5), pero no la descuentan, igual que lo expedido: se muestran para el seguimiento. Solo materiales MTS.</span></div>
     <div class="body dos">
       <form id="fRC" class="form" onsubmit="guardarRC(event)">
         <div><label for="rcCodigo">Código cliente</label><input id="rcCodigo" list="dlCodigos" required placeholder="C001" oninput="cambiarCodigoRC()"><datalist id="dlCodigos"></datalist></div><div><label for="rcCliente">Nombre cliente</label><input id="rcCliente" list="dlClientes" placeholder="Aunque aún no tenga pedidos" oninput="validarRC()"><datalist id="dlClientes"></datalist></div>
@@ -288,11 +288,12 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 // =====================================================================================
 // ALGORITMO DE RESERVAS — bloque idéntico en RESERVAS_ONDUPET.html y RESERVAS_ONDUPET_COMERCIAL.html
 // P1 manual se conserva · P2 urgente · P3 reserva de cliente · P4 dentro de horizonte · P5 fuera de horizonte
-// Orden: prioridad → parte antes que pedido
+// Orden: prioridad → parte antes que pedido (y, en P3, el stock de seguridad al final)
 //        → dentro antes que fuera de horizonte → fecha de entrega → fecha creación nota / fecha pedido → nº de documento
 // Urgencia: un pedido urgente hace urgentes todas sus partes de carga.
 // Reserva de cliente (P3): stock de seguridad. Reserva su cantidad entera mientras está vigente; lo expedido y los
-//        pedidos del cliente no la descuentan (solo se informan para el seguimiento).
+//        pedidos del cliente no la descuentan (solo se informan para el seguimiento). Los pedidos y partes no urgentes
+//        del cliente y material con entrega en el periodo suben enteros a P3 y van antes que el stock de seguridad.
 // Clientes: se reconocen por su código (codigoCliente); si alguno no lo tiene, por el nombre.
 // Lotes: un material MTO (maestro de materiales) no tiene stock común: cada lote va solo al pedido para el que se
 //        fabricó. En los materiales MTS se elige el lote que cubra
@@ -377,12 +378,15 @@ function construirDemandas(S, hoy = fechaHoy()) {
 
   // Reservas de cliente (P3) = stock de seguridad: cada reserva vigente de un material MTS pide su cantidad entera.
   // Lo expedido al cliente (tabla S.expediciones) y sus pedidos y partes del periodo NO la descuentan: se calculan
-  // solo para el seguimiento (mismo cliente y material, con fecha dentro del periodo). Sus pedidos siguen con su prioridad.
+  // solo para el seguimiento (mismo cliente y material, con fecha dentro del periodo). Esos pedidos y partes, si no son
+  // urgentes, suben enteros a P3 (antes que P4/P5 y antes que el stock de seguridad, que va al final de P3).
   const enPeriodo = (rc, f) => !((rc.desde && (!f || f < rc.desde)) || (rc.hasta && (!f || f > rc.hasta)));
   const sinPedido = [], infoRC = new Map();
   reservasClienteVigentes(S, hoy).filter(rc => !materialMTO(S, rc.material)).forEach(rc => {
     const expedido = (S.expediciones || []).filter(e => e && mismoCliente(e, rc) && e.material == rc.material && enPeriodo(rc, e.fecha)).reduce((a, e) => a + uds(e.cantidad), 0);
-    const enPedidos = D.filter(d => mismoCliente(d, rc) && d.mat == rc.material && enPeriodo(rc, d.f1)).reduce((a, d) => a + d.cant, 0);
+    const suyas = D.filter(d => mismoCliente(d, rc) && d.mat == rc.material && enPeriodo(rc, d.f1));
+    const enPedidos = suyas.reduce((a, d) => a + d.cant, 0);
+    suyas.forEach(d => { if (d.prio > PRIO_RC) { d.prio = PRIO_RC; d.regla = `P3: ${d.t === 'PARTE' ? 'parte' : 'pedido'} de cliente con reserva de stock de seguridad; después de urgentes y antes de P4/P5`; } });
     infoRC.set(rc.id, { reservado: uds(rc.cantidad), expedido, enPedidos });
     sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material, cliente: rc.cliente, codigoCliente: rc.codigoCliente, cant: uds(rc.cantidad), objetivo: uds(rc.cantidad),
       f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + [rc.codigoCliente, rc.cliente].filter(v => codigo(v)).join(' · '), regla: 'P3: reserva de cliente (stock de seguridad); después de urgentes y antes de P4/P5' });
@@ -586,7 +590,7 @@ function renderKPIs(A) {
   const palMan = suma(man, r => palDe(+r.cantidad || 0, matLote(r) || r.material));
   const urg = L.filter(d => d.prio === 2), urgSin = urg.filter(d => d.pend > 0), palUrg = suma(urgSin, d => palDe(d.pend, d.mat));
   const rcVig = A.rcs.filter(x => x.activa);
-  const palRC = suma(S.reservas.filter(r => r.modo === 'AUTO' && r.prioridad == PRIO_RC), r => palDe(+r.cantidad || 0, r.material));
+  const palRC = suma(S.reservas.filter(r => r.modo === 'AUTO' && r.destinoTipo === 'CLIENTE'), r => palDe(+r.cantidad || 0, r.material)); // solo el stock de seguridad
   const palSeg = suma(rcVig, x => palDe(x.reservado, x.rc.material)), palExp = suma(rcVig, x => palDe(x.expedido, x.rc.material));
   $('kpisAlg').innerHTML = [
     ['p1', 'Reservado a mano', palK(palMan), '', `${pl(man.length, 'reserva manual', 'reservas manuales')} · ${fmt(suma(man, r => +r.cantidad || 0))} uds`, '', 'kP1'],
@@ -938,7 +942,7 @@ function validarRC() {
   renderPropuestaRC();
   if (mat) {
     const libre = suma(S.stock.filter(s => s.material == mat), s => Math.max(0, (+s.cantidad || 0) - reservadoLote(S.reservas, s.id))), f = qtyFactor('rc');
-    $('rcAyuda').textContent = `${mat}: ${fmt(libre)} uds libres ahora${f ? ' (' + txtPal(libre / f) + ')' : ''}. Si no basta, la reserva toma stock de pedidos P4 y P5; nunca de urgentes ni de reservas manuales. La cantidad queda reservada entera durante todo el periodo: lo expedido y los pedidos del cliente no la descuentan.`;
+    $('rcAyuda').textContent = `${mat}: ${fmt(libre)} uds libres ahora${f ? ' (' + txtPal(libre / f) + ')' : ''}. Si no basta, la reserva toma stock de pedidos P4 y P5; nunca de urgentes ni de reservas manuales. La cantidad queda reservada entera durante todo el periodo: lo expedido y los pedidos del cliente no la descuentan. Sus pedidos con entrega en el periodo pasan a P3 y se sirven antes que este stock de seguridad.`;
   }
   $('rcGuardar').disabled = !cli || !mat || !d1 || !d2 || !(u > 0) || !!err;
 }
@@ -968,7 +972,7 @@ function renderRC(A) {
       const exps = expedicionesDe(rc), lin = A.lineas.filter(d => mismoCliente(d, rc) && d.mat == rc.material && d.f1 && !(rc.desde && d.f1 < rc.desde) && !(rc.hasta && d.f1 > rc.hasta));
       const listaE = exps.map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds${e.albaran ? ' · ' + esc(e.albaran) : ''}</span>`).join('') || '<span class="muted">ninguna.</span>';
       const listaP = lin.map(d => `<span class="badge info" style="margin:2px">${esc(d.desc)} · ${fecha(d.f1)} · ${fmt(d.cant)} uds</span>`).join('') || '<span class="muted">ninguno.</span>';
-      h += `<tr class="expfila"><td colspan="8"><div class="ayuda"><b>Seguimiento del periodo</b> (no descuenta de la reserva: es stock de seguridad).<br>` +
+      h += `<tr class="expfila"><td colspan="8"><div class="ayuda"><b>Seguimiento del periodo</b> (no descuenta de la reserva: es stock de seguridad; los pedidos no urgentes de la lista reservan como P3).<br>` +
         `Expediciones registradas al expedir (mismo cliente y material): ${listaE}<br>Pedidos y partes pendientes con entrega en el periodo: ${listaP}</div></td></tr>`;
     }
     return h;
