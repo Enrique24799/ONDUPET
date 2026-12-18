@@ -222,122 +222,20 @@ tr:hover td{background:rgba(0,180,216,.03);}
 <!-- SIDEBAR -->
 <div class="sb">
 <div class="logo"><h1>ONDUPET</h1><small>Capacity Planning v4</small></div>
-<div class="st">Principal</div>
-<div class="ni a" onclick="nav('dashboard',this)">📊 Dashboard</div>
-<div class="st">Maestros</div>
-<div class="ni sub" onclick="nav('calendario',this)">📅 Calendario Máquinas</div>
-<div class="ni sub" onclick="nav('rutas',this)">🔀 Rutas de Artículos</div>
-<div class="ni sub" onclick="nav('maquinas',this)">⚙️ Máquinas</div>
-<div class="ni sub" onclick="nav('familias',this)">🧩 Familias / Moldes</div>
-<div class="ni sub" onclick="nav('pedidos',this)">📋 Pedidos</div>
-<div class="ni sub" onclick="nav('ciclos',this)">🔄 Ciclos Producción</div>
-<div class="ni sub" onclick="nav('ordenes',this)">✏️ Creación Órdenes</div>
 <div class="st">Planificación</div>
-<div class="ni" onclick="nav('carga',this)">⚙️ Carga de Capacidad</div>
-<div class="ni sub" onclick="nav('balanceo',this)">⚖️ Simulación Balanceo</div>
-<div class="st">Reporting</div>
-<div class="ni sub" onclick="nav('atraso',this)">⏰ Atraso Pedidos</div>
-<div class="ni sub" onclick="nav('alertas',this)">🔔 Gestión Alertas</div>
-<div class="st">Promesas</div>
-<div class="ni" onclick="nav('ctp',this)">📦 CTP</div>
+<div class="ni a" onclick="nav('carga',this)">⚙️ Carga de Capacidad</div>
 </div>
 <div class="mn">
-<div class="hd"><h2 id="pt">Dashboard</h2><div class="ui">📅 Mayo 2026 · 👤 Planificación Ondupet</div></div>
+<div class="hd"><h2 id="pt">Carga de Capacidad</h2><div class="ui">📅 Mayo 2026 · 👤 Planificación Ondupet</div></div>
 <div class="ct">
-<div class="pg on" id="p-dashboard">
-<div class="info-bar" id="dashPeriod">📆 <strong>Periodo de cálculo:</strong> 2026-05 → 2026-11 <span style="opacity:.7;margin-left:auto;font-size:11px">(se actualiza desde Carga de Capacidad)</span></div>
-<div class="kg">
-<div class="kc d"><div class="kl">Líneas sobre saturación</div><div class="kv">3</div><div class="ks">T2, T5, E1 &gt; 100%</div></div>
-<div class="kc"><div class="kl">Top 3 Menos Saturadas</div><div class="kv" style="font-size:18px">T4 <small>65%</small> · E2 <small>72%</small> · T3 <small>76%</small></div><div class="ks">Máquinas con más disponibilidad</div></div>
-<div class="kc s"><div class="kl">% Cartera</div><div class="kv" style="font-size:16px;line-height:1.5"><span style="color:var(--success)">Plan. 78%</span><br><span style="color:var(--accent2);font-size:14px">Stock 12%</span> · <span style="color:var(--warning);font-size:14px">No plan. 10%</span></div><div class="ks">Distribución de la cartera</div></div>
-<div class="kc w"><div class="kl">Pedidos Atrasados / En Riesgo</div><div class="kv" style="font-size:16px;line-height:1.5"><span style="color:var(--danger)">Atrasados 18</span><br><span style="color:var(--warning);font-size:14px">En riesgo 12</span></div><div class="ks">Total con incidencia</div></div>
-</div>
-<div class="cg">
-<div class="cd"><h3>📊 Saturación por Línea (%) — Normal</h3>
-<div class="tabs"><div class="tab on" onclick="switchSatTab('termo',this)">Termoformado</div><div class="tab" onclick="switchSatTab('extru',this)">Extrusión</div></div>
-<div class="cc"><canvas id="chSat"></canvas></div></div>
-<div class="cd" style="border:2px solid var(--accent);background:linear-gradient(180deg,#f0fbff,#fff)"><h3>⚖️ Saturación Balanceada (%) — capada al 100%</h3>
-<div style="font-size:11px;color:var(--tl);margin-bottom:8px;font-style:italic">La demanda por encima del 100% se traslada al día siguiente por fecha planificada/previsión.</div>
-<div class="tabs"><div class="tab on" onclick="switchSatBalTab('termo',this)">Termoformado</div><div class="tab" onclick="switchSatBalTab('extru',this)">Extrusión</div></div>
-<div class="cc"><canvas id="chSatBal"></canvas></div></div>
-</div>
-<div class="cg">
-<div class="cd"><h3>📊 Estado de Pedidos (%)</h3><div class="cc"><canvas id="chPedidos"></canvas></div></div>
-<div class="cd"><h3>🥧 Distribución Cartera — Planificado / Stock / No Planificado</h3><div class="cc"><canvas id="chDonut"></canvas></div></div>
-</div>
-<div class="cd"><h3>⚠️ Pedidos en Riesgo</h3><div class="tw"><table>
-<thead><tr><th>Nº Pedido</th><th>Cliente</th><th>Material</th><th>Cantidad</th><th>F. Entrega</th><th>Línea</th><th>Estado</th></tr></thead>
-<tbody>
-<tr><td>PED-20261</td><td>Mercadona</td><td>BAN-T400</td><td>150.000</td><td>20/05/2026</td><td>T2</td><td><span class="b r">Crítico</span></td></tr>
-<tr><td>PED-20262</td><td>Carrefour</td><td>TAR-R250</td><td>80.000</td><td>22/05/2026</td><td>T5</td><td><span class="b r">Crítico</span></td></tr>
-<tr><td>PED-20263</td><td>Lidl</td><td>ENV-P600</td><td>200.000</td><td>25/05/2026</td><td>E1</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20264</td><td>Dia</td><td>BAN-T200</td><td>60.000</td><td>23/05/2026</td><td>T2</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20265</td><td>Aldi</td><td>TAP-C100</td><td>45.000</td><td>26/05/2026</td><td>T3</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20266</td><td>Consum</td><td>ENV-P300</td><td>120.000</td><td>24/05/2026</td><td>E1</td><td><span class="b r">Crítico</span></td></tr>
-<tr><td>PED-20267</td><td>Eroski</td><td>BAN-T400</td><td>90.000</td><td>28/05/2026</td><td>T5</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20268</td><td>Alcampo</td><td>TAR-R150</td><td>110.000</td><td>21/05/2026</td><td>T1</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20269</td><td>BM</td><td>ENV-T500</td><td>70.000</td><td>27/05/2026</td><td>T4</td><td><span class="b g">Controlado</span></td></tr>
-<tr><td>PED-20270</td><td>Froiz</td><td>TAP-C200</td><td>55.000</td><td>29/05/2026</td><td>E2</td><td><span class="b g">Controlado</span></td></tr>
-<tr><td>PED-20271</td><td>Makro</td><td>BAN-T300</td><td>180.000</td><td>30/05/2026</td><td>T6</td><td><span class="b y">En riesgo</span></td></tr>
-<tr><td>PED-20272</td><td>Spar</td><td>ENV-P400</td><td>95.000</td><td>31/05/2026</td><td>T2</td><td><span class="b y">En riesgo</span></td></tr>
-</tbody></table></div></div>
-</div>
-
 <!-- CALENDARIO -->
-<div class="pg" id="p-calendario">
-<div class="fl">
-<div><label>Máquina</label><select id="cM" onchange="rCal()"><option>T1</option><option>T2</option></select></div>
-<div><label>Mes</label><select id="cMo" onchange="rCal()"><option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option><option value="3">Abril</option><option value="4" selected>Mayo</option><option value="5">Junio</option><option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option><option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option></select></div>
-<div><label>Año</label><select id="cY" onchange="rCal()"><option>2025</option><option selected>2026</option><option>2027</option></select></div>
-<div><label>Turnos/día</label><select id="cTurnos" onchange="saveTurnos()" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff"><option value="1">1T (8h)</option><option value="2">2T (16h)</option><option value="3" selected>3T (24h)</option></select></div>
-<button class="btn bp" onclick="oM('mStop')">+ Añadir Parada</button>
-</div>
-<div class="cd"><h3>📅 Calendario — <span id="cT">T1 · Mayo 2026</span></h3><div class="cag" id="cG"></div></div>
-<div class="kg">
-<div class="kc"><div class="kl">Días laborables</div><div class="kv" id="cW">22</div></div>
-<div class="kc"><div class="kl">Horas disponibles</div><div class="kv" id="cH">528</div></div>
-<div class="kc w"><div class="kl">Paradas planificadas</div><div class="kv" id="cS">2</div></div>
-<div class="kc s"><div class="kl">Turnos/día</div><div class="kv" id="cSh">3</div><div class="ks" style="font-size:9px;color:var(--accent2)">Editable arriba ↑</div></div>
-</div>
-</div>
-
 <!-- RUTAS -->
-<div class="pg" id="p-rutas">
-<div class="fl">
-<input type="text" placeholder="🔍 Buscar artículo..." id="rS" oninput="fR()">
-<div><label>Máquina por defecto</label><select id="rMF" onchange="fR()"><option value="">Todas</option><option>T1</option><option>T2</option></select></div>
-<button class="btn bp" onclick="oM('mArt')">+ Añadir Artículo</button>
-</div>
-<div class="cd"><h3>🔀 Maestro de Rutas de Artículos</h3><div class="tw"><table><thead><tr><th>Código</th><th>Descripción</th><th>Familia</th><th>Máq. Defecto</th><th>Velocidad (uds/h)</th><th>Ruta Alt.</th><th>Vel. Alt.</th><th>Estrategia</th><th>Acciones</th></tr></thead><tbody id="rB"></tbody></table></div></div>
-</div>
-
-
-<div class="pg" id="p-maquinas">
-<div class="fl"><button class="btn bp" onclick="saveMaqOEE()">💾 Guardar OEE</button></div>
-<div class="cd"><h3>⚙️ Máquinas — Configuración</h3><p style="font-size:11px;color:var(--tl);margin-bottom:12px">El OEE de cada máquina afecta al cálculo de horas de temporal en ciclos y a las horas de producción en la tabla de carga.</p><div class="tw"><table><thead><tr><th>Máquina</th><th>Tipo</th><th>Extrusora</th><th>OEE % (editable)</th></tr></thead><tbody id="maqTB"></tbody></table></div></div></div>
 <!-- FAMILIAS -->
-<div class="pg" id="p-familias">
-<div class="fl"><input type="text" placeholder="Buscar familia..." id="famSrch" oninput="fltFam()"><div><label>Máquina</label><select id="famMF" onchange="fltFam()"><option value="">Todas</option></select></div><button class="btn bp" onclick="oM('mFam')">+ Nueva Familia</button></div>
-<div class="cd"><h3>🧩 Maestro de Familias / Moldes</h3><p style="font-size:11px;color:var(--tl);margin-bottom:12px">Cambio de familia = <strong>4h</strong>. <strong>Temporal</strong> = unidades a producir por ciclo; las horas se calculan con velocidad mediana × OEE. <strong>Rep.</strong> = cada cuántos ciclos aparece.</p><div class="tw"><table><thead><tr><th>ID</th><th>Nombre</th><th>Máq. Defecto</th><th>Vel. Mediana</th><th>Temporal (uds)</th><th>Horas</th><th>Rep.</th><th>Materiales</th><th>Acc.</th></tr></thead><tbody id="famTB"></tbody></table></div></div></div>
 <!-- PEDIDOS -->
-<div class="pg" id="p-pedidos">
-<div class="fl">
-<input type="text" placeholder="🔍 Buscar pedido, cliente o material..." id="pedSrch" oninput="fltPed()">
-<div><label>Estado planif.</label><select id="pedPlanF" onchange="fltPed()"><option value="">Todos</option><option value="planif">Planificados</option><option value="sin">Sin planificar</option></select></div>
-<button class="btn bp" onclick="openNewPed()">+ Nuevo Pedido</button>
-<button class="btn" style="background:#7c3aed;color:#fff" onclick="genDemoData()">🎲 Generar Demo</button>
-</div>
-<div class="kg" id="pedKpi"></div>
-<div class="cd"><h3>📋 Maestro de Pedidos</h3><p style="font-size:11px;color:var(--tl);margin-bottom:10px">Crea pedidos con material, cliente y fecha de entrega. La columna <strong>Orden Asociada</strong> se rellena automáticamente al planificar el pedido desde <em>Creación Órdenes</em>.</p><div class="tw"><table><thead><tr><th>Nº Pedido</th><th>Cliente</th><th>Material</th><th>Estrategia</th><th>Cantidad</th><th>F. Entrega</th><th>Orden Asociada</th><th>Estado</th><th>Acc.</th></tr></thead><tbody id="pedTB"></tbody></table></div></div>
-</div>
-
 <!-- CICLOS -->
-<div class="pg" id="p-ciclos">
-<div class="fl"><div><label>Máquina</label><div class="rg"><label><input type="radio" name="cyMq" value="T1" checked onchange="rCyc()"><span>T1</span></label><label><input type="radio" name="cyMq" value="T2" onchange="rCyc()"><span>T2</span></label><label><input type="radio" name="cyMq" value="all" onchange="rCyc()"><span>Ambas</span></label></div></div><button class="btn bp" onclick="openCyc()">+ Nuevo Ciclo</button></div>
-<div class="cg" id="cycW"><div id="cyC-T1"></div><div id="cyC-T2"></div></div></div>
 <!-- CARGA -->
 <!-- CARGA DE CAPACIDAD (fusionada con Detalle) -->
-<div class="pg" id="p-carga">
+<div class="pg on" id="p-carga">
 <div class="fl">
 <div><label>Tipo de Carga</label><div class="rg">
 <label><input type="radio" name="cT" value="plan" checked><span>Solo Planificado</span></label>
@@ -386,169 +284,12 @@ tr:hover td{background:rgba(0,180,216,.03);}
 </table></div></div>
 </div>
 </div>
-<div class="pg" id="p-ordenes"><div id="ordCycToast" style="display:none;background:#d1fae5;border:1px solid #2a9d8f;color:#065f46;padding:10px 16px;border-radius:8px;margin-bottom:12px;font-size:12px"></div><div id="ordDirtyBadge" style="display:none;background:#fff3cd;border:1px solid #ffc107;color:#856404;padding:8px 16px;border-radius:8px;margin-bottom:12px;font-size:12px;display:none;align-items:center;gap:10px">⚠️ <strong>Órdenes modificadas.</strong> Ve a <em>Carga de Capacidad</em> y pulsa <strong>Calcular</strong> para actualizar. <button class="btn bsm" style="background:#ffc107;color:#333;margin-left:auto" onclick="nav('carga',document.querySelector('.ni[onclick*=carga]'));setTimeout(cCa,100)">↻ Recalcular ahora</button></div><div class="fl"><div><label>M\u00e1quina</label><select id="ordMaq" onchange="renderOrders()"><option>T1</option><option>T2</option></select></div><div><label>Mes</label><select id="ordMes" onchange="renderOrders()"><option value="2026-04">Abr 2026</option><option value="2026-05" selected>May 2026</option><option value="2026-06">Jun 2026</option><option value="2026-07">Jul 2026</option><option value="2026-08">Ago 2026</option></select></div><div><label>Calendario</label><div class="rg"><label><input type="radio" name="ordCal" value="actual" checked onchange="renderOrders()"><span>Actual</span></label><label><input type="radio" name="ordCal" value="3t" onchange="renderOrders()"><span>3T</span></label><label><input type="radio" name="ordCal" value="4t" onchange="renderOrders()"><span>4T</span></label><label><input type="radio" name="ordCal" value="5t" onchange="renderOrders()"><span>5T</span></label></div></div><button class="btn bp" onclick="openNewOrder()">+ Nueva Orden</button><button class="btn bp" onclick="openNewPrev()" style="background:#f4a261;color:#333;margin-left:6px">📊 Añadir Previsión</button></div><div class="kg"><div class="kc"><div class="kl">Capacidad</div><div class="kv" id="ordCap">0h</div><div class="ks" id="ordCapDet">-</div></div><div class="kc w"><div class="kl">Carga Total</div><div class="kv" id="ordLoad">0h</div><div class="ks">Suma horas</div></div><div class="kc d"><div class="kl">Saturaci\u00f3n</div><div class="kv" id="ordSat">0%</div><div class="ks" id="ordSatDet">-</div></div><div class="kc s"><div class="kl">H. Libres</div><div class="kv" id="ordFree">0h</div><div class="ks">Disponibles</div></div></div><div class="cd"><h3>\u{1F4CB} \u00d3rdenes en <span id="ordTitle">T1 \u00b7 May 2026</span></h3><div class="tw"><table><thead><tr><th>OF</th><th>Material</th><th>Desc.</th><th>Cant.</th><th>Horas</th><th>F.Inicio</th><th>F.Fin</th><th>Origen</th><th>Vel.</th><th>Acc.</th></tr></thead><tbody id="ordBody"></tbody></table></div></div><div class="cd"><h3>Gantt</h3><div id="ordGantt" style="overflow-x:auto;min-height:60px"></div></div></div>
-<div class="pg" id="p-balanceo">
-<div class="cd">
-<h3>⚖️ Simulación de Balanceo de Carga</h3>
-<p style="font-size:12px;color:var(--tl);margin-bottom:6px">⚠️ Esta simulación es meramente informativa. <strong>Solo afecta a la Saturación Normal</strong> (la balanceada se autoajusta).</p>
-<p style="font-size:11px;color:var(--tl);margin-bottom:10px;font-style:italic">Selecciona año-mes origen/destino y máquina origen/destino. Si el mes es el mismo solo balanceas máquina; si la máquina es la misma solo balanceas mes; o ambas a la vez.</p>
-<div style="background:#f0f6ff;border:1px solid var(--accent);border-radius:6px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:14px">
-  <strong style="font-size:12px">Modo:</strong>
-  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="balMode" value="mat" checked onchange="switchBalMode()"><span>Por Material</span></label>
-  <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="balMode" value="fam" onchange="switchBalMode()"><span>🧩 Por Familia entera</span></label>
-  <span style="font-size:10px;color:var(--tl);margin-left:auto" id="balModeHint">Selecciona un material para balancear sus órdenes/previsiones</span>
-</div>
-<div class="fl" style="margin-bottom:0;box-shadow:none;padding:0;background:transparent">
-<div id="balMatWrap"><label>Material</label><select id="balMat" onchange="loadBalOrders()"><option>BAN-T400</option><option>BAN-T200</option><option>BAN-T300</option><option>TAR-R250</option><option>TAR-R150</option><option>ENV-P600</option><option>ENV-P300</option><option>ENV-P400</option><option>TAP-C100</option><option>TAP-C200</option><option>ENV-T500</option></select></div>
-<div id="balFamWrap" style="display:none"><label>Familia</label><select id="balFam" onchange="loadBalOrders()"></select></div>
-<div><label>Año-Mes Origen</label><select id="balMonthFrom" onchange="loadBalOrders()"><option value="2026-05">May 2026</option><option value="2026-06">Jun 2026</option><option value="2026-07">Jul 2026</option></select></div>
-<div><label>Año-Mes Destino</label><select id="balMonthTo"><option value="2026-05">May 2026</option><option value="2026-06" selected>Jun 2026</option><option value="2026-07">Jul 2026</option></select></div>
-<div><label>Máquina Origen</label><select id="balFrom"><option>T1</option><option selected>T2</option></select></div>
-<div><label>Máquina Destino</label><select id="balTo"><option>T1</option><option>T2</option></select></div>
-</div>
-<div class="bal-orders" id="balOrdersPanel">
-<h4>📋 Órdenes planificadas y previsión a balancear</h4>
-<div id="balOrdersBody"></div>
-</div>
-<div style="text-align:right;margin-top:14px"><button class="btn bp" onclick="simBal()">⚖️ Simular Balanceo</button></div>
-</div>
-<div id="balRes" style="display:none">
-<div class="cd"><h3>📊 Resultado de la Simulación (sobre Saturación Normal)</h3>
-<div class="bal-compare">
-<div class="bal-box"><h4>Origen: <span id="balFromName">T2</span> · <span id="balFromMonth" style="font-size:11px;color:var(--tl)">May 2026</span></h4>
-<div style="display:flex;justify-content:center;gap:24px"><div><div class="kl">Antes</div><div class="val" id="balFromBefore">108%</div></div><div style="font-size:24px;padding-top:14px">→</div><div><div class="kl">Después</div><div class="val ok" id="balFromAfter">94%</div></div></div>
-<div style="font-size:11px;color:var(--tl);margin-top:8px">Horas liberadas: <strong id="balFromH">28h</strong></div></div>
-<div class="bal-box"><h4>Destino: <span id="balToName">T4</span> · <span id="balToMonth" style="font-size:11px;color:var(--tl)">Jun 2026</span></h4>
-<div style="display:flex;justify-content:center;gap:24px"><div><div class="kl">Antes</div><div class="val" id="balToBefore">65%</div></div><div style="font-size:24px;padding-top:14px">→</div><div><div class="kl">Después</div><div class="val" id="balToAfter">79%</div></div></div>
-<div style="font-size:11px;color:var(--tl);margin-top:8px">Horas añadidas: <strong id="balToH">28h</strong></div></div>
-</div>
-<div class="cc" style="max-height:280px;margin-top:16px"><canvas id="chBal"></canvas></div>
-</div></div>
-</div>
-
 <!-- ATRASO -->
 
 <!-- PROPUESTAS AUTOMÁTICAS -->
-<div class="pg" id="p-propuestas">
-<div class="prop-wrap">
-<div class="info-bar" style="background:linear-gradient(90deg,#6c5ce7,#a29bfe)">
-🤖 <strong>Propuestas Automáticas de Movimiento</strong>
-<span style="opacity:.7;margin-left:auto;font-size:11px">Solo órdenes planificadas · Usa el periodo de Carga de Capacidad</span>
-</div>
-<p style="font-size:12px;color:var(--tl);margin:12px 0 6px;line-height:1.6">
-<strong>Requisito:</strong> Ejecuta primero <em>Carga de Capacidad → Calcular</em>.<br>
-Analiza máquinas con sat. &gt; 85% y propone mover OFs a la ruta alternativa verificando:
-<strong>①</strong> Destino &lt;100% · <strong>②</strong> Sin duplicar moldes · <strong>③</strong> F. entrega OK ·
-<strong>④</strong> Posición en cola · <strong>⑤</strong> T. cambio molde
-</p>
-<div id="propPeriodInfo" style="font-size:12px;color:var(--danger);margin:8px 0;font-weight:600"></div>
-<div style="text-align:right;margin:14px 0">
-<button class="btn bp" onclick="genProposals()" style="background:#6c5ce7;font-size:13px;padding:10px 24px">🤖 Generar Propuestas</button>
-</div>
-<div id="propResults" style="display:none">
-<div class="prop-kpi" id="propKpis"></div>
-<div class="prop-card"><h3>📋 Propuestas Ordenadas por Score</h3><div class="tw"><table>
-<thead><tr><th>#</th><th>Prio.</th><th>OF</th><th>Material</th><th>Molde</th><th>Origen</th><th>Destino</th><th>Hrs</th><th>Pos.</th><th>F.Fin</th><th>F.Entrega</th><th>Cumple</th><th>Molde Dest.</th><th>Sat.Origen</th><th>Sat.Destino</th><th>Score</th><th>Acc.</th></tr></thead>
-<tbody id="propBody"></tbody></table></div></div>
-<div class="prop-card prop-detail" id="propDetailPanel"><h3>🔍 Auditoría — <span id="propDetailTitle">...</span></h3><div id="propDetailContent"></div></div>
-<div class="prop-card"><h3>📊 Impacto Saturación</h3><div class="cc" style="max-height:350px"><canvas id="chProp"></canvas></div></div>
-</div></div></div>
-
 <!-- CARGA CAPACIDAD BALANCEADA AUTOMÁTICA -->
-<div class="pg" id="p-cargabal">
-<div class="fl">
-<div><label>Tipo de Carga</label><div class="rg">
-<label><input type="radio" name="bcT" value="plan" checked><span>Solo Planificado</span></label>
-<label><input type="radio" name="bcT" value="prev"><span>Plan. + Previsiones</span></label>
-</div></div>
-<div><label>Modo Calendario</label><div class="rg">
-<label><input type="radio" name="bcC" value="actual" checked><span>Actual</span></label>
-<label><input type="radio" name="bcC" value="1t"><span>1T (L-V)</span></label>
-<label><input type="radio" name="bcC" value="2t"><span>2T (L-V)</span></label>
-<label><input type="radio" name="bcC" value="3t"><span>3T (L-V)</span></label>
-<label><input type="radio" name="bcC" value="4t"><span>4T (L-S)</span></label>
-<label><input type="radio" name="bcC" value="5t"><span>5T (L-D)</span></label>
-<label><input type="radio" name="bcC" value="custom"><span>Personalizado</span></label>
-</div></div>
-<div><label>Desde</label><br><select id="bcdM"><option value="0">Ene</option><option value="1">Feb</option><option value="2">Mar</option><option value="3">Abr</option><option value="4" selected>May</option><option value="5">Jun</option><option value="6">Jul</option><option value="7">Ago</option><option value="8">Sep</option><option value="9">Oct</option><option value="10">Nov</option><option value="11">Dic</option></select><select id="bcdY"><option>2025</option><option selected>2026</option><option>2027</option></select></div>
-<div><label>Hasta</label><br><select id="bchM"><option value="0">Ene</option><option value="1">Feb</option><option value="2">Mar</option><option value="3">Abr</option><option value="4">May</option><option value="5">Jun</option><option value="6">Jul</option><option value="7">Ago</option><option value="8">Sep</option><option value="9">Oct</option><option value="10" selected>Nov</option><option value="11">Dic</option></select><select id="bchY"><option>2025</option><option selected>2026</option><option>2027</option></select></div>
-<button class="btn bp" onclick="cCaBal()">⚖️ Calcular Balanceada</button>
-</div>
-
-<div id="cResBal" style="display:none">
-<div class="bal-page-wrap">
-<div style="font-size:11px;color:var(--tl);margin-bottom:14px;font-style:italic">⚖️ El sobrante de carga sobre el 100% se traslada al día/mes siguiente por fecha planificada/previsión. Ninguna máquina supera el 100%.</div>
-
-<!-- ROW 1: Chart LEFT + Table RIGHT -->
-<div class="carga-top">
-<div class="cd" style="border:none;box-shadow:none;background:transparent"><h3>📈 Evolución — Cap. vs Carga Balanceada</h3><div class="cc-v"><canvas id="chCGBal2"></canvas></div></div>
-<div class="cd" style="border:none;box-shadow:none;background:transparent"><h3>🏭 Detalle por Máquina — Balanceada</h3>
-<div class="tabs"><div class="tab on" onclick="switchMaqBalTab2('termo',this)">Termoformado</div><div class="tab" onclick="switchMaqBalTab2('extru',this)">Extrusión</div></div>
-<div class="tw">
-<table id="tblTermoBal2"><thead><tr><th>Máquina</th><th>Capacidad (h)</th><th>Carga (h)</th><th>Saturación</th><th>Trasladado</th></tr></thead><tbody id="cMBTBal2"></tbody></table>
-<table id="tblExtruBal2" style="display:none"><thead><tr><th>Máquina</th><th>Capacidad (h)</th><th>Carga (h)</th><th>Saturación</th><th>Trasladado</th></tr></thead><tbody id="cMBEBal2"></tbody></table>
-</div></div>
-</div>
-
-<!-- ROW 2: Detalle por Año_Mes y Máquina Balanceada -->
-<div class="cd" style="border:none;box-shadow:none;background:transparent"><h3>📋 Detalle por Año-Mes y Máquina — Balanceada</h3>
-<div class="tabs"><div class="tab on" onclick="switchYmBalTab('termo',this)">Termoformado</div><div class="tab" onclick="switchYmBalTab('extru',this)">Extrusión</div></div>
-<div class="tw">
-<table id="tblYmTermoBal"><thead><tr><th>Máquina</th><th>Año-Mes</th><th>Moldes</th><th>Cap.(h)</th><th>Carga</th><th>T.Cambio</th><th>H.Total</th><th>Saturación</th><th>Trasladado</th></tr></thead><tbody id="ymTermoBal"></tbody></table>
-<table id="tblYmExtruBal" style="display:none"><thead><tr><th>Máquina</th><th>Año-Mes</th><th>Moldes</th><th>Cap.(h)</th><th>Carga</th><th>T.Cambio</th><th>H.Total</th><th>Saturación</th><th>Trasladado</th></tr></thead><tbody id="ymExtruBal"></tbody></table>
-</div></div>
-
-<!-- ROW 3: Material detail Balanceada -->
-<div class="cd det-mat" id="matDetailBal" style="border:none;box-shadow:none;background:rgba(255,255,255,.6)"><h3>📦 Detalle por Material (Bal.) — <span id="matSelInfoBal">Selecciona una fila</span></h3>
-<div class="tw"><table>
-<thead><tr><th>Material</th><th>Descripción</th><th>Molde</th><th>Origen</th><th>Cantidad</th><th>Horas</th><th>% Carga</th><th>OFs</th><th>Ruta Alt.</th><th>Mov.</th></tr></thead>
-<tbody id="matBodyBal"></tbody>
-</table></div></div>
-
-<!-- Movements list -->
-<div class="move-list" id="moveList2" style="margin-top:14px">
-<h4>📦 Movimientos realizados (sobrante trasladado)</h4>
-<div id="moveBody2"></div>
-</div>
-</div>
-</div>
-</div>
-<div class="pg" id="p-atraso">
-<div class="kg">
-<div class="kc d"><div class="kl">Total Pedidos Atrasados</div><div class="kv">18</div></div>
-<div class="kc w"><div class="kl">Atraso Medio</div><div class="kv">6.2 días</div></div>
-<div class="kc d"><div class="kl">Pedidos Críticos (&gt;10 días)</div><div class="kv">5</div></div>
-<div class="kc s"><div class="kl">Pedidos a Tiempo (mes)</div><div class="kv">87%</div></div>
-</div>
-<div class="fl">
-<input type="text" placeholder="🔍 Buscar pedido o cliente..." id="aS" oninput="fA()">
-<div><label>Estado</label><select id="aE" onchange="fA()"><option value="">Todos</option><option>Crítico</option><option>Atrasado</option><option>En plazo</option></select></div>
-</div>
-<div class="cd"><h3>⏰ Detalle de Atraso de Pedidos</h3><div class="tw"><table><thead><tr><th>Nº Pedido</th><th>Cliente</th><th>Material</th><th>Cantidad</th><th>F. Entrega</th><th>Orden Asociada</th><th>F. Prevista</th><th>Días Atraso</th><th>Estado</th></tr></thead><tbody id="aB"></tbody></table></div></div>
-</div>
-
 <!-- ALERTAS -->
-<div class="pg" id="p-alertas">
-<div class="fl">
-<div><label>Severidad</label><select id="alS" onchange="fAl()"><option value="">Todas</option><option>Crítica</option><option>Alta</option><option>Media</option><option>Baja</option></select></div>
-<div><label>Máquina</label><select id="alM" onchange="fAl()"><option value="">Todas</option><option>T1</option><option>T2</option></select></div>
-</div>
-<div id="alL"></div>
-</div>
-
 <!-- CTP -->
-<div class="pg" id="p-ctp">
-<div class="cd"><h3>📦 CTP — Capable To Promise <span style="font-size:11px;font-weight:400;color:var(--tl);font-style:italic">basado en ciclos de producción planificados</span></h3>
-<p style="font-size:12px;color:var(--tl);margin:0 0 14px">Calcula cuándo puede fabricarse un pedido y muestra las dos opciones: hueco libre sin mover nada, o inserción anticipada con replanificación de órdenes existentes.</p>
-<div class="cf">
-<div class="fg"><label>Material</label><select id="cpM" onchange="initCTPPage()"></select></div>
-<div class="fg"><label>Cantidad (uds)</label><input type="number" id="cpQ" value="500000" min="1" step="50000"></div>
-<div class="fg"><label>Fecha deseada entrega</label><input type="date" id="cpD" value="2026-07-15"></div>
-<div class="fg" style="justify-content:flex-end"><button class="btn bp" onclick="cCTP()" style="align-self:flex-end">⚡ Calcular CTP</button></div>
-</div></div>
-<div id="cpR" style="display:none"></div>
-</div>
-
 </div></div>
 
 <!-- MODALS -->
@@ -626,14 +367,6 @@ const termoN=['T1','T2'],termoS=[82,108],extruN=[],extruS=[];
 const termoSBal=termoS.map(v=>Math.min(v,100)),extruSBal=extruS.map(v=>Math.min(v,100));
 function satColors(d){return d.map(v=>v>100?'rgba(230,57,70,.8)':v>85?'rgba(244,162,97,.8)':'rgba(42,157,143,.8)');}
 function satBalColors(d){return d.map(v=>v>=100?'rgba(0,119,182,.85)':v>85?'rgba(244,162,97,.8)':'rgba(42,157,143,.8)');}
-let satChart=new Chart(document.getElementById('chSat'),{type:'bar',data:{labels:termoN,datasets:[{label:'Saturación %',data:termoS,backgroundColor:satColors(termoS),borderRadius:5,barPercentage:.6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:140,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}});
-function switchSatTab(t,el){el.parentElement.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');const n=t==='termo'?termoN:extruN,d=t==='termo'?termoS:extruS;satChart.data.labels=n;satChart.data.datasets[0].data=d;satChart.data.datasets[0].backgroundColor=satColors(d);satChart.update();}
-// Balanced saturation chart (capped at 100%, no red line needed)
-let satBalChart=new Chart(document.getElementById('chSatBal'),{type:'bar',data:{labels:termoN,datasets:[{label:'Sat. Balanceada %',data:termoSBal,backgroundColor:satBalColors(termoSBal),borderRadius:5,barPercentage:.6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:(ctx)=>{const orig=(ctx.label.startsWith('T')?termoS:extruS)[ctx.dataIndex];return orig>100?'Original: '+orig+'% (sobrante trasladado)':'';}}}},scales:{y:{beginAtZero:true,max:110,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}});
-function switchSatBalTab(t,el){el.parentElement.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');const n=t==='termo'?termoN:extruN,d=t==='termo'?termoSBal:extruSBal;satBalChart.data.labels=n;satBalChart.data.datasets[0].data=d;satBalChart.data.datasets[0].backgroundColor=satBalColors(d);satBalChart.update();}
-new Chart(document.getElementById('chPedidos'),{type:'bar',data:{labels:['En plazo','Atrasado','En riesgo'],datasets:[{label:'% Pedidos',data:[67,22,11],backgroundColor:['#2a9d8f','#f4a261','#e63946'],borderRadius:5,barPercentage:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}});
-// Donut chart: %Planificado / %Stock / %No Planificado
-new Chart(document.getElementById('chDonut'),{type:'doughnut',data:{labels:['Planificado','Stock','No Planificado'],datasets:[{data:[78,12,10],backgroundColor:['#2a9d8f','#0077b6','#f4a261'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:12},boxWidth:14}},tooltip:{callbacks:{label:(ctx)=>ctx.label+': '+ctx.parsed+'%'}}},cutout:'60%'}});
 
 const stops={T2:[[20,21,'Mto. Preventivo','06:00','22:00']],T5:[[12,12,'Cambio molde','08:00','16:00']],E1:[[8,9,'Limpieza','06:00','14:00']]};
 const dSh={T1:3,T2:3,T3:3,T4:2,T5:3,T6:2,E1:3,E2:2};
@@ -696,7 +429,7 @@ function getCapH(yr,mo,maq,calMode){
 function addWD(start,hrs,calMode,maq){var shN=calMode==='1t'?1:calMode==='2t'?2:calMode==='3t'?3:(dSh[maq]||3);var sh=shN*8,days=Math.ceil(hrs/sh),d=new Date(start),added=0;while(added<days){d.setDate(d.getDate()+1);var dow=d.getDay();if(calMode==="5t"){added++;}else if(calMode==="4t"){if(dow>=1&&dow<=6)added++;}else{if(dow>=1&&dow<=5)added++;}}return d;}
 var ordersCreated={};var nextOfId=90100;
 
-function rCal(){
+function rCal(){if(!document.getElementById('p-calendario'))return; /* pantalla eliminada */
 const maq=document.getElementById('cM').value,mo=+document.getElementById('cMo').value,yr=+document.getElementById('cY').value;
 const tSel=document.getElementById('cTurnos');if(tSel)tSel.value=dSh[maq]||3;
 const mn=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -794,7 +527,7 @@ const RD=[
 const MOLDE_MAP={'BAN-T400':'300000001','BAN-T200':'300000002','BAN-T300':'300000003','TAR-R250':'300000004','TAR-R150':'300000005','ENV-P600':'300000006','ENV-P300':'300000007','ENV-P400':'300000008','TAP-C100':'300000009','TAP-C200':'300000010','ENV-T500':'300000011','BAN-T500':'300000012','TAR-R300':'300000013','ENV-P200':'300000014'};
 
 let editIdx=-1;
-function rR(){
+function rR(){if(!document.getElementById('p-rutas'))return; /* pantalla eliminada */
   const b=document.getElementById('rB');b.innerHTML='';
   RD.forEach(function(r,i){
     var estrat=r[7]||'MTS';
@@ -943,7 +676,7 @@ const balPool={
   'BAN-T200':{'2026-05':{ofs:[['OF-1001','03/05/2026','09/05/2026',40000],['OF-1002','10/05/2026','16/05/2026',40000]],fc:0},'2026-06':{ofs:[['OF-1023','05/06/2026','12/06/2026',50000]],fc:50000}},
   'TAR-R150':{'2026-05':{ofs:[['OF-1030','06/05/2026','12/05/2026',35000],['OF-1031','13/05/2026','19/05/2026',35000]],fc:0},'2026-06':{ofs:[],fc:40000}}
 };
-function loadBalOrders(){
+function loadBalOrders(){if(!document.getElementById('p-balanceo'))return; /* pantalla eliminada */
   const mat=document.getElementById('balMat').value,month=document.getElementById('balMonthFrom').value;
   const body=document.getElementById('balOrdersBody');
   const pool=(balPool[mat]&&balPool[mat][month])||{ofs:[],fc:0};
@@ -1030,7 +763,7 @@ function pedStatus(p){
   return{lbl:'En plazo',cls:'g',dias:0};
 }
 function fD2(s){if(!s||s==='-')return '-';var p=s.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s;}
-function rPed(){
+function rPed(){if(!document.getElementById('p-pedidos'))return; /* pantalla eliminada */
   var tb=document.getElementById('pedTB');if(!tb)return;tb.innerHTML='';
   PED.forEach(function(p,i){
     var st=pedStatus(p);
@@ -1169,7 +902,7 @@ function genDemoData(){
   alert('✅ Datos demo generados:\n• '+newCycs.length+' ciclos nuevos\n• '+PED.length+' pedidos\n• '+totalOF+' órdenes planificadas\n\nRevisa las pantallas Ciclos, Pedidos y Creación Órdenes.');
 }
 
-function rA(){
+function rA(){if(!document.getElementById('p-atraso'))return; /* pantalla eliminada */
   const b=document.getElementById('aB');if(!b)return;b.innerHTML='';
   // Use PED (master pedidos) — show every pedido with its real status
   PED.forEach(function(p){
@@ -1199,7 +932,7 @@ rA();
 function fA(){const q=document.getElementById('aS').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const e=document.getElementById('aE').value;document.querySelectorAll('#aB tr').forEach(tr=>{const mq=tr.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q);const me=!e||tr.dataset.e===e;tr.style.display=mq&&me?'':'none';});}
 
 const AL=[['Crítica','T2','Saturación al 108%. Riesgo incumplimiento 3 pedidos.','15/05/2026 08:30','Activa','🔴'],['Crítica','T5','Saturación 112%. Redistribución urgente.','15/05/2026 07:45','Activa','🔴'],['Crítica','E1','Saturación 105%. ENV-P600 en riesgo.','15/05/2026 09:00','Activa','🔴'],['Alta','T2','PED-20261 (Mercadona) 13 días atraso.','14/05/2026 16:20','Activa','🟠'],['Alta','T5','PED-20262 (Carrefour) superará entrega.','14/05/2026 15:10','Activa','🟠'],['Alta','E1','Parada mto. 8-9 mayo afecta capacidad.','13/05/2026 10:00','Reconocida','🟠'],['Media','T3','Sat. 76%. Disponible para redistribución.','15/05/2026 08:00','Activa','🔵'],['Media','T4','Baja ocup. (65%). Puede absorber T5.','15/05/2026 08:00','Activa','🔵'],['Media','E2','Sat. 72%. Horas libres disponibles.','15/05/2026 08:00','Reconocida','🔵'],['Baja','T1','Cambio turno próximo mes.','14/05/2026 12:00','Reconocida','🟢'],['Baja','T6','Nuevos moldes TAP-C100 en junio.','13/05/2026 09:30','Reconocida','🟢']];
-function rAl(){const l=document.getElementById('alL');l.innerHTML='';AL.forEach((a,i)=>{const cl=a[0]==='Crítica'?'cr':a[0]==='Alta'?'al':a[0]==='Media'?'me':'ba';const isAct=a[4]==='Activa';l.innerHTML+='<div class="ac '+cl+'" data-s="'+a[0]+'" data-m="'+a[1]+'"><div class="ai">'+a[5]+'</div><div class="ab"><div class="at" id="alt'+i+'">['+a[0]+'] '+a[1]+' — '+a[4]+'</div><div class="ad">'+a[2]+'</div><div class="am">📅 '+a[3]+'</div></div><button class="btn bsm '+(isAct?'bp':'bs')+'" onclick="ackAl('+i+',this)">'+(isAct?'Reconocer':'✓ Reconocida')+'</button></div>';});}
+function rAl(){if(!document.getElementById('p-alertas'))return; /* pantalla eliminada */const l=document.getElementById('alL');l.innerHTML='';AL.forEach((a,i)=>{const cl=a[0]==='Crítica'?'cr':a[0]==='Alta'?'al':a[0]==='Media'?'me':'ba';const isAct=a[4]==='Activa';l.innerHTML+='<div class="ac '+cl+'" data-s="'+a[0]+'" data-m="'+a[1]+'"><div class="ai">'+a[5]+'</div><div class="ab"><div class="at" id="alt'+i+'">['+a[0]+'] '+a[1]+' — '+a[4]+'</div><div class="ad">'+a[2]+'</div><div class="am">📅 '+a[3]+'</div></div><button class="btn bsm '+(isAct?'bp':'bs')+'" onclick="ackAl('+i+',this)">'+(isAct?'Reconocer':'✓ Reconocida')+'</button></div>';});}
 rAl();
 function ackAl(i,btn){btn.textContent='✓ Reconocida';btn.className='btn bsm bs';const t=document.getElementById('alt'+i);if(t)t.textContent=t.textContent.replace('Activa','Reconocida');}
 function fAl(){const s=document.getElementById('alS').value,m=document.getElementById('alM').value;document.querySelectorAll('.ac').forEach(c=>{c.style.display=(!s||c.dataset.s===s)&&(!m||c.dataset.m===m)?'':'none';});}
@@ -1754,7 +1487,7 @@ function saveNewOrder(){var mat=document.getElementById('noMat').value;if(!mat){
 // Refrescar carga de capacidad si ya fue calculada
 if(lastCalc.mosKey&&lastCalc.mosKey.length){recalcMachineSummary();buildYmTable(lastCalc.tipo,1,1,lastCalc.mosKey);}
 var bd=document.getElementById('ordDirtyBadge');if(bd)bd.style.display='flex';}
-function renderOrders(){var maq=document.getElementById('ordMaq').value;var ym=document.getElementById('ordMes').value;var calMode=(document.querySelector('input[name=ordCal]:checked')||{}).value||'actual';var parts=ym.split('-');var yr=+parts[0],mo=+parts[1]-1;var wd=getWorkDays(yr,mo,calMode,maq);var sh=dSh[maq]||3;var capTotal=wd*sh*8;document.getElementById('ordTitle').textContent=maq+' \u00b7 '+ym;document.getElementById('ordCap').textContent=capTotal+'h';document.getElementById('ordCapDet').textContent=wd+' d\u00edas \u00d7 '+sh+'T \u00d7 8h = '+capTotal+'h';var rows=(DCData[maq]||[]).filter(function(r){return r[3]===ym;});var totalH=0;rows.forEach(function(r){totalH+=r[5];});var sat=capTotal>0?Math.round(totalH/capTotal*100):0;var free=Math.max(0,capTotal-totalH);document.getElementById('ordLoad').textContent=Math.round(totalH)+'h';document.getElementById('ordSat').textContent=sat+'%';document.getElementById('ordSat').style.color=sat>100?'#e63946':sat>85?'#f4a261':'#2a9d8f';document.getElementById('ordSatDet').textContent=Math.round(totalH)+'/'+capTotal+'h';document.getElementById('ordFree').textContent=Math.round(free)+'h';var tb=document.getElementById('ordBody');tb.innerHTML='';rows.forEach(function(r,i){var isManual=(ordersCreated[maq]||[]).some(function(o){return o.of===r[7]&&o.ym===ym;});var mO=isManual?(ordersCreated[maq]||[]).find(function(o){return o.of===r[7];}):null;var fIniRaw=mO?mO.fIni:'-';var fFinRaw=mO?mO.fFin:'-';var fIniDisp=fIniRaw!=='-'?fD(fIniRaw):'-';var fFinDisp=fFinRaw!=='-'?fD(fFinRaw):'-';var oC=r[2]==='Planificado'?'bl':'y';var _rt=RD.find(function(x){return x[0]===r[0];});var velEff=_rt?Math.round(_rt[3]*_rt[4]/100):'-';var rowSty=r[2]!=='Planificado'?' style="background:rgba(244,162,97,.12)"':'';var acc='<button class="btn bsm" style="background:#e63946;color:#fff" onclick="delOrder(\''+maq+'\','+i+',\''+ym+'\')" title="Eliminar orden">\ud83d\uddd1</button>';
+function renderOrders(){if(!document.getElementById('p-ordenes'))return; /* pantalla eliminada */var maq=document.getElementById('ordMaq').value;var ym=document.getElementById('ordMes').value;var calMode=(document.querySelector('input[name=ordCal]:checked')||{}).value||'actual';var parts=ym.split('-');var yr=+parts[0],mo=+parts[1]-1;var wd=getWorkDays(yr,mo,calMode,maq);var sh=dSh[maq]||3;var capTotal=wd*sh*8;document.getElementById('ordTitle').textContent=maq+' \u00b7 '+ym;document.getElementById('ordCap').textContent=capTotal+'h';document.getElementById('ordCapDet').textContent=wd+' d\u00edas \u00d7 '+sh+'T \u00d7 8h = '+capTotal+'h';var rows=(DCData[maq]||[]).filter(function(r){return r[3]===ym;});var totalH=0;rows.forEach(function(r){totalH+=r[5];});var sat=capTotal>0?Math.round(totalH/capTotal*100):0;var free=Math.max(0,capTotal-totalH);document.getElementById('ordLoad').textContent=Math.round(totalH)+'h';document.getElementById('ordSat').textContent=sat+'%';document.getElementById('ordSat').style.color=sat>100?'#e63946':sat>85?'#f4a261':'#2a9d8f';document.getElementById('ordSatDet').textContent=Math.round(totalH)+'/'+capTotal+'h';document.getElementById('ordFree').textContent=Math.round(free)+'h';var tb=document.getElementById('ordBody');tb.innerHTML='';rows.forEach(function(r,i){var isManual=(ordersCreated[maq]||[]).some(function(o){return o.of===r[7]&&o.ym===ym;});var mO=isManual?(ordersCreated[maq]||[]).find(function(o){return o.of===r[7];}):null;var fIniRaw=mO?mO.fIni:'-';var fFinRaw=mO?mO.fFin:'-';var fIniDisp=fIniRaw!=='-'?fD(fIniRaw):'-';var fFinDisp=fFinRaw!=='-'?fD(fFinRaw):'-';var oC=r[2]==='Planificado'?'bl':'y';var _rt=RD.find(function(x){return x[0]===r[0];});var velEff=_rt?Math.round(_rt[3]*_rt[4]/100):'-';var rowSty=r[2]!=='Planificado'?' style="background:rgba(244,162,97,.12)"':'';var acc='<button class="btn bsm" style="background:#e63946;color:#fff" onclick="delOrder(\''+maq+'\','+i+',\''+ym+'\')" title="Eliminar orden">\ud83d\uddd1</button>';
 // Columnas alineadas al header: OF | Material | Desc | Cant | Horas | F.Inicio | F.Fin | Origen | Vel | Acc
 tb.innerHTML+='<tr'+rowSty+'>'+
   '<td><strong>'+(r[7]||'-')+'</strong></td>'+
@@ -1807,7 +1540,7 @@ function switchBalMode(){
   if(mode==='fam')refreshBalFamDropdown();
   loadBalOrders();
 }
-loadBalOrders=function(){
+loadBalOrders=function(){if(!document.getElementById('p-balanceo'))return; /* pantalla eliminada */
   var mode=(document.querySelector('input[name=balMode]:checked')||{}).value||'mat';
   var month=document.getElementById('balMonthFrom').value;
   var body=document.getElementById('balOrdersBody');
@@ -1884,7 +1617,7 @@ function getMoldLabel(mat){
 recalcMachineSummary=function(){if(!lastCalc.mosKey||!lastCalc.mosKey.length)return;var mosKey=lastCalc.mosKey,tipo=lastCalc.tipo,calMode=lastCalc.calMode||'actual';var tB=document.getElementById('cMBT'),eB=document.getElementById('cMBE');if(!tB||!eB)return;tB.innerHTML='';eB.innerHTML='';mNamesAll.forEach(function(maq,mi){var totalCap=0,totalLoad=0;var rows=(DCData[maq]||[]).filter(function(r){return tipo==='plan'?r[2]==='Planificado':true;});mosKey.forEach(function(ym){var p2=ym.split('-');totalCap+=getCapH(+p2[0],+p2[1]-1,maq,calMode);rows.forEach(function(r){if(r[3]===ym)totalLoad+=r[5];});});var sat=totalCap>0?Math.round(totalLoad/totalCap*100):0;var free=Math.max(0,totalCap-totalLoad);var exc=Math.max(0,totalLoad-totalCap);var co=sat>100?'#e63946':sat>85?'#f4a261':'#2a9d8f';satAll[mi]=sat;var excTd=exc>0?'<td style="color:#e63946;font-weight:700">'+Math.round(exc)+'h</td>':'<td style="color:var(--tl)">0</td>';var row='<tr><td><strong>'+maq+'</strong></td><td>'+totalCap+'</td><td>'+Math.round(totalLoad)+'</td><td><div class="sb2"><div class="sf" style="width:'+Math.min(sat,100)+'%;background:'+co+'"></div></div><span style="color:'+co+';font-weight:700">'+sat+'%</span></td><td>'+Math.round(free)+'</td>'+excTd+'</tr>';if(mi<6)tB.innerHTML+=row;else eB.innerHTML+=row;});};
 buildYmTable=function(tipo,mt,pm,mosKey){var calMode=lastCalc.calMode||'actual';var tB=document.getElementById('ymTermo'),eB=document.getElementById('ymExtru');tB.innerHTML='';eB.innerHTML='';var moldsByYmMaq={},ymDataMap={};mosKey.forEach(function(ym){moldsByYmMaq[ym]={};ymDataMap[ym]={};});mNamesAll.forEach(function(maq){var allRows=(DCData[maq]||[]).filter(function(r){return tipo==='plan'?r[2]==='Planificado':true;});mosKey.forEach(function(ym){if(!moldsByYmMaq[ym][maq])moldsByYmMaq[ym][maq]=new Set();if(!ymDataMap[ym][maq])ymDataMap[ym][maq]={hrs:0};});allRows.forEach(function(r){var ym=r[3];if(moldsByYmMaq[ym]){if(!moldsByYmMaq[ym][maq])moldsByYmMaq[ym][maq]=new Set();var mo=getMoldKey(r[0]);if(mo)moldsByYmMaq[ym][maq].add(mo);if(!ymDataMap[ym][maq])ymDataMap[ym][maq]={hrs:0};ymDataMap[ym][maq].hrs+=r[5];}});});var shared={};mosKey.forEach(function(ym){shared[ym]=new Set();var bm=moldsByYmMaq[ym];var ks=Object.keys(bm);for(var i2=0;i2<ks.length;i2++)for(var j2=i2+1;j2<ks.length;j2++)if(bm[ks[i2]])bm[ks[i2]].forEach(function(m){if(bm[ks[j2]]&&bm[ks[j2]].has(m))shared[ym].add(m);});});mNamesAll.forEach(function(maq,mi){mosKey.forEach(function(ym){var pp=ym.split('-');var capPM=getCapH(+pp[0],+pp[1]-1,maq,calMode);var d2=(ymDataMap[ym]&&ymDataMap[ym][maq])||{hrs:0};var molds=(moldsByYmMaq[ym]&&moldsByYmMaq[ym][maq])||new Set();var ma=Array.from(molds);var sh2=shared[ym];var mh='';if(!ma.length){mh='-';}else{ma.forEach(function(m){var iS=sh2.has(m);var cl=iS?'molde-chip shared':'molde-chip normal';mh+='<span class="'+cl+'">'+m+'</span>';});}var tC=Math.max(0,(ma.length-1)*CHG_H);var hT=d2.hrs+tC;var sa=capPM>0?Math.round(hT/capPM*100):0;var fr=Math.max(0,capPM-hT);var exc=Math.max(0,hT-capPM);var co=sa>100?'#e63946':sa>85?'#f4a261':'#2a9d8f';var excTd=exc>0?'<td style="color:#e63946;font-weight:700">'+Math.round(exc)+'h</td>':'<td style="color:var(--tl)">0</td>';var row='<tr class="ym-ck" onclick="selectYm(\''+maq+'\',\''+ym+'\')" data-maq="'+maq+'" data-ym="'+ym+'"><td><strong>'+maq+'</strong></td><td>'+ym+'</td><td style="max-width:240px">'+mh+'</td><td>'+capPM+'</td><td>'+Math.round(d2.hrs)+'</td><td>'+tC+'</td><td><strong>'+Math.round(hT)+'</strong></td><td><div class="sb2"><div class="sf" style="width:'+Math.min(sa,100)+'%;background:'+co+'"></div></div><span style="color:'+co+';font-weight:700">'+sa+'%</span></td><td>'+Math.round(fr)+'</td>'+excTd+'</tr>';if(mi<6)tB.innerHTML+=row;else eB.innerHTML+=row;});});document.getElementById('tblYmTermo').style.display='';document.getElementById('tblYmExtru').style.display='none';document.getElementById('matDetail').classList.remove('on');};
 var __origGP=genProposals;genProposals=function(){if(!lastCalc.mosKey||!lastCalc.mosKey.length){document.getElementById('propPeriodInfo').innerHTML='\u26a0\ufe0f Ejecuta <strong>Carga \u2192 Calcular</strong>.';document.getElementById('propResults').style.display='none';return;}var mosKey=lastCalc.mosKey,calMode=lastCalc.calMode||'actual';document.getElementById('propPeriodInfo').innerHTML='\u2705 Periodo: <strong>'+mosKey[0]+' \u2192 '+mosKey[mosKey.length-1]+'</strong>';document.getElementById('propResults').style.display='block';var loadMap={};mNamesAll.forEach(function(maq){(DCData[maq]||[]).filter(function(r){return r[2]==='Planificado';}).forEach(function(r){var ym=r[3],mat=r[0],molde=MOLDE_MAP[mat]||'';if(!loadMap[maq])loadMap[maq]={};if(!loadMap[maq][ym])loadMap[maq][ym]={hrs:0,molds:new Set(),orders:[]};loadMap[maq][ym].hrs+=r[5];if(molde)loadMap[maq][ym].molds.add(molde);var ofL=(r[7]||'').split(',').map(function(s){return s.trim();}).filter(function(s){return s&&s!=='-';});loadMap[maq][ym].orders.push({maq:maq,ym:ym,mat:mat,desc:r[1],qty:r[4],hrs:r[5],pct:r[6],ofs:r[7],rutaAlt:r[8],molde:molde,ofL:ofL});});});var satMap={};mNamesAll.forEach(function(maq){satMap[maq]={};mosKey.forEach(function(ym){var pp=ym.split('-');var capMo=getCapH(+pp[0],+pp[1]-1,maq,calMode);var d=(loadMap[maq]&&loadMap[maq][ym])||{hrs:0,molds:new Set()};var nM=d.molds?d.molds.size:0;var tC2=Math.max(0,(nM-1)*2);var hT=d.hrs+tC2;satMap[maq][ym]={capMo:capMo,hrs:d.hrs,tCambio:tC2,hTot:hT,sat:capMo>0?Math.round(hT/capMo*100):0,molds:new Set(d.molds||[])};});});var proposals=[],pid=0;mNamesAll.forEach(function(maq){mosKey.forEach(function(ym){var s=satMap[maq][ym];if(!s||s.sat<=85)return;var orders=(loadMap[maq]&&loadMap[maq][ym])?loadMap[maq][ym].orders:[];orders.forEach(function(ord){var route=RD.find(function(r){return r[0]===ord.mat;});if(!route)return;var candidates=[];var altMaq=route[5];if(altMaq&&altMaq!=='Ninguna'&&altMaq!==maq)candidates.push({m:altMaq,v:route[6],isAlt:true});mNamesAll.forEach(function(cm){if(cm===maq||candidates.some(function(c){return c.m===cm;}))return;candidates.push({m:cm,v:route[3]*0.85,isAlt:false});});candidates.forEach(function(cand){var destYm=ym;var altMi=mNamesAll.indexOf(cand.m);if(altMi<0)return;var destS=satMap[cand.m][destYm];if(!destS)return;var oee=(maqOEE[route[2]]||85)/100;var hrsD=Math.round(ord.qty/(cand.v*oee)*10)/10;var mInD=destS.molds.has(ord.molde);var exC=mInD?0:2;var nDH=destS.hTot+hrsD+exC;var nDS=destS.capMo>0?Math.round(nDH/destS.capMo*100):999;if(nDS>100)return;var ped=AP.find(function(p){return p[2]===ord.mat;});var fE=ped?ped[4]:'31/12/2026';var exO=(loadMap[cand.m]&&loadMap[cand.m][destYm])?loadMap[cand.m][destYm].orders.length:0;var posQ=exO+1;var pp2=destYm.split('-').map(Number);var sDay=Math.min(3+exO*5,25),pDs=Math.ceil(hrsD/24)+1,eDay=Math.min(sDay+pDs,28);var fF=String(eDay).padStart(2,'0')+'/'+String(pp2[1]).padStart(2,'0')+'/'+pp2[0];var pDt=function(dd){var p3=dd.split('/');return new Date(+p3[2],+p3[1]-1,+p3[0]);};var cum=pDt(fF)<=pDt(fE);if(!cum)return;var nOH2=s.hrs-ord.hrs;var omA=new Set(s.molds);if(!orders.filter(function(o){return o!==ord&&o.molde===ord.molde;}).length)omA.delete(ord.molde);var nOTC=Math.max(0,(omA.size-1)*2);var nOHT=nOH2+nOTC;var nOS=s.capMo>0?Math.round(nOHT/s.capMo*100):0;var sR=s.sat-nOS;var score=Math.round(sR*2+(mInD?20:0)+30+10+(100-nDS)*0.5+(cand.isAlt?15:0));var pr='Baja',pc='low';if(s.sat>100){pr='Cr\u00edtica';pc='crit';}else if(s.sat>90){pr='Alta';pc='high';}else{pr='Media';pc='med';}proposals.push({id:++pid,pr:pr,pc:pc,of:ord.ofL.length?ord.ofL[0]:'OF-'+ord.mat,mat:ord.mat,molde:ord.molde,oM:maq,oY:ym,dM:cand.m,dY:destYm,hO:ord.hrs,hD:hrsD,posQ:posQ,fF:fF,fE:fE,mInD:mInD,sOB:s.sat,sOA:nOS,sDB:destS.sat,sDA:nDS,score:score,exC:exC,qty:ord.qty,isAlt:cand.isAlt,_sR:sR});});});});});proposals.sort(function(a,b){return b.score-a.score;});var seen=new Set(),uniq=[];proposals.forEach(function(p){var k=p.of+'-'+p.oM;if(!seen.has(k)){seen.add(k);uniq.push(p);}});var tP=uniq.length,hF=uniq.reduce(function(s,p){return s+p.hO;},0),cM2=uniq.filter(function(p){return p.pc==='crit';}).length;document.getElementById('propKpis').innerHTML='<div class="kc" style="border-left-color:#6c5ce7"><div class="kl">Total Propuestas</div><div class="kv">'+tP+'</div></div><div class="kc d"><div class="kl">Mov. Cr\u00edticos</div><div class="kv">'+cM2+'</div></div><div class="kc s"><div class="kl">Horas Liberadas</div><div class="kv">'+hF+'h</div></div>';var tb2=document.getElementById('propBody');tb2.innerHTML='';if(!uniq.length){tb2.innerHTML='<tr><td colspan="17" style="text-align:center;color:var(--tl);padding:20px">\u2705 Todas OK (\u226485%).</td></tr>';}else{uniq.forEach(function(p,i){var altTag=p.isAlt?'<span class="chip">Ruta Alt.</span>':'<span class="chip warn">Otra</span>';var mdT=p.mInD?'<span class="molde-ok">\u2713</span>':'<span class="molde-dup">+Nuevo</span>';var soT='<span style="color:#e63946;font-weight:700">'+p.sOB+'%</span>\u2192<span style="color:#2a9d8f;font-weight:700">'+p.sOA+'%</span>';var sdT=p.sDB+'%\u2192'+p.sDA+'%';tb2.innerHTML+='<tr class="prop-row" id="prop-row-'+p.id+'" onclick="showPropDetail('+i+')"><td>'+(i+1)+'</td><td><span class="prop-prio '+p.pc+'">'+p.pr+'</span></td><td><strong>'+p.of+'</strong></td><td>'+p.mat+'</td><td><span class="molde-chip normal">'+p.molde+'</span></td><td><strong>'+p.oM+'</strong><br><span class="muted">'+p.oY+'</span></td><td><strong>'+p.dM+'</strong> '+altTag+'<br><span class="muted">'+p.dY+'</span></td><td>'+p.hO+'h\u2192'+p.hD+'h</td><td><span class="pos-tag">#'+p.posQ+'</span></td><td>'+p.fF+'</td><td>'+p.fE+'</td><td><span class="date-ok">\u2713</span></td><td>'+mdT+'</td><td>'+soT+'</td><td>'+sdT+'</td><td><span class="prop-score">'+p.score+'</span></td><td><button class="btn-accept" onclick="event.stopPropagation();acceptProp('+p.id+')">\u2713</button><button class="btn-reject" onclick="event.stopPropagation();rejectProp('+p.id+')">\u2717</button></td></tr>';});}window._proposals=uniq;var affM2=new Set();uniq.forEach(function(p){affM2.add(p.oM);affM2.add(p.dM);});var cMs2=Array.from(affM2).sort(),bD2=[],aD2=[];cMs2.forEach(function(maq2){var mi2=mNamesAll.indexOf(maq2);var b2=satAll[mi2]||0,d2=0;uniq.forEach(function(p){if(p.oM===maq2)d2-=p._sR;if(p.dM===maq2)d2+=(p.sDA-p.sDB);});bD2.push(b2);aD2.push(Math.max(0,b2+d2));});if(propChart)propChart.destroy();var ctx2=document.getElementById('chProp');if(ctx2){propChart=new Chart(ctx2,{type:'bar',data:{labels:cMs2,datasets:[{label:'Antes',data:bD2,backgroundColor:'rgba(230,57,70,.7)',borderRadius:5,barPercentage:.35},{label:'Despu\u00e9s',data:aD2,backgroundColor:'rgba(42,157,143,.7)',borderRadius:5,barPercentage:.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true,max:140,ticks:{callback:function(v){return v+'%';}}},x:{grid:{display:false}}}}});}};
-function refreshBalMatDropdown(){
+function refreshBalMatDropdown(){if(!document.getElementById('p-balanceo'))return; /* pantalla eliminada */
   var bm=document.getElementById('balMat');if(!bm)return;
   var current=bm.value;
   var mats=new Set();
@@ -1925,7 +1658,7 @@ function cSt(c){var cap=cCH2(c),act=c.sl.filter(function(s){return!s.sk;}),ch=ac
 function cConf(cid){var c=CYC.find(function(x){return x.id===cid;});if(!c)return new Set();var cf=new Set(c.sl.filter(function(s){return!s.sk;}).map(function(s){return s.f;}));var bad=new Set();CYC.filter(function(x){return x.id!==cid&&x.mq!==c.mq;}).forEach(function(o){if(o.ds<=c.de&&o.de>=c.ds)o.sl.filter(function(s){return!s.sk;}).forEach(function(s){if(cf.has(s.f))bad.add(s.f);});});return bad;}
 function fD(d){if(!d)return'-';var p=d.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
 
-function rFam(){
+function rFam(){if(!document.getElementById('p-familias'))return; /* pantalla eliminada */
   var tb=document.getElementById('famTB');if(!tb)return;tb.innerHTML='';
   var usedMaqs=new Set();
   FAM.forEach(function(f,i){
@@ -1980,7 +1713,7 @@ function fmHrPreview(){['1','2'].forEach(function(n){var v=+(document.getElement
 ['fmV1','fmO1','fmTu1','fmV2','fmO2','fmTu2'].forEach(function(id){document.addEventListener('input',function(e){if(e.target&&e.target.id===id)fmHrPreview();});});
 function dFam(i){if(!confirm('Eliminar '+FAM[i].id+'?'))return;FAM.splice(i,1);rFam();}
 
-function rCyc(){
+function rCyc(){if(!document.getElementById('p-ciclos'))return; /* pantalla eliminada */
   var sel=(document.querySelector('input[name=cyMq]:checked')||{}).value||'all';
   ['T1','T2'].forEach(function(mq){
     var col=document.getElementById('cyC-'+mq);if(!col)return;
@@ -2161,7 +1894,7 @@ function rDem(){
 
 /* RUTAS OVERRIDE - add Familia column */
 var _rR=rR;
-rR=function(){
+rR=function(){if(!document.getElementById('p-rutas'))return; /* pantalla eliminada */
   var b=document.getElementById('rB');if(!b)return;b.innerHTML='';
   RD.forEach(function(r,i){
     var estrat=r[7]||'MTS';
@@ -2844,7 +2577,7 @@ saveNewPrev=async function(){
   setTimeout(syncCargaCapacidad,500);
 };
 
-function rMaq(){
+function rMaq(){if(!document.getElementById('p-maquinas'))return; /* pantalla eliminada */
   var tb=document.getElementById('maqTB');if(!tb)return;tb.innerHTML='';
   var termos={};var extrus={};
   maqData.forEach(function(r){
