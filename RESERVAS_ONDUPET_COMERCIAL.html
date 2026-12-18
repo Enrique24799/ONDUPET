@@ -106,8 +106,20 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 .lista li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f2f5}
 .lista li:last-child{border-bottom:0}
 #toast{position:fixed;right:20px;bottom:20px;background:#111827;color:#fff;padding:12px 16px;border-radius:13px;opacity:0;transition:opacity .2s;z-index:9;pointer-events:none;max-width:min(420px,calc(100vw - 40px))}
+.kpi small input.dias{display:inline-block;width:56px;padding:1px 6px;border-radius:7px;font-size:12px;font-weight:900;text-transform:none;margin:0 2px;color:var(--p)}
+.kpi .link{background:none;color:var(--p);padding:0;margin-top:8px;font-size:12px;font-weight:800;text-decoration:underline;border-radius:0}
+.tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:2px solid #dbe2ea;overflow-x:auto;scrollbar-width:thin}
+.tabs button{background:transparent;color:var(--m);border-radius:12px 12px 0 0;padding:11px 16px;display:flex;gap:6px;align-items:center;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px;flex:none}
+.tabs button:hover{background:#fff;color:var(--p)}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--p);border-bottom-color:var(--p)}
+.tabs .cnt{min-width:20px;justify-content:center}
+.chk{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:#374151;margin:0}
+.chk input{width:auto}
+.prop{background:var(--tqbg);border:1px solid #b6e0dc;color:#0b4f49;border-radius:11px;padding:9px 11px;font-size:12px;line-height:1.5}
+.prop button{margin-top:6px}
+.horiz{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:end}
 @media(max-width:1366px){th,td{padding:8px 6px}}
-@media(max-width:1100px){.grid2,.dos,.kpizona{grid-template-columns:minmax(0,1fr)}.filtros4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.grid2,.dos,.kpizona,.horiz{grid-template-columns:minmax(0,1fr)}.filtros4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){header{padding:14px 16px;position:static}.form,.filtros4,.kpis.k3,.kpis.k2{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:22px}main{padding:0 12px 30px}.title.pt .exp{min-width:0}}
 </style>
 </head>
@@ -151,6 +163,22 @@ tr.expfila td{background:#f8fafc;white-space:normal}
     </section>
   </div>
 
+  <!-- Detalle del KPI de partes de carga -->
+  <section class="card" id="detPartes" hidden aria-labelledby="hDet">
+    <div class="title"><h2 id="hDet">Partes de carga sin reserva completa</h2>
+      <div class="fila" style="align-items:center;flex-wrap:wrap"><span id="detSub"></span><label class="chk"><input type="checkbox" id="detTodas" onchange="render()"> Ver también las completas</label><button class="secondary mini" type="button" onclick="verDetallePartes(false)">Cerrar</button></div></div>
+    <div class="tabla"><table class="compacta"><thead><tr><th>Parte de carga</th><th>Entrega</th><th class="num">Pendiente</th><th>Material</th><th>Cliente</th><th>Pedido</th><th>Prioridad</th><th>Estado</th></tr></thead><tbody id="tbDet"></tbody></table></div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Prioridades">
+    <button type="button" role="tab" id="tab-p1" data-tab="p1" aria-controls="pan-p1" onclick="pestana('p1')"><span class="badge p1">P1</span>Manual<span class="badge p4">P4</span><span class="badge p5">P5</span>Horizonte</button>
+    <button type="button" role="tab" id="tab-p2" data-tab="p2" aria-controls="pan-p2" onclick="pestana('p2')"><span class="badge p2">P2</span>Urgentes<span class="badge bad cnt" id="cntP2" hidden></span></button>
+    <button type="button" role="tab" id="tab-p3" data-tab="p3" aria-controls="pan-p3" onclick="pestana('p3')"><span class="badge p3">P3</span>Reserva de cliente<span class="badge warn cnt" id="cntP3" hidden></span></button>
+    <button type="button" role="tab" id="tab-cli" data-tab="cli" aria-controls="pan-cli" onclick="pestana('cli')">Cobertura por cliente</button>
+  </nav>
+
+  <div id="pan-p1" role="tabpanel" aria-labelledby="tab-p1">
+
   <!-- P1 · Reserva manual -->
   <section class="card" aria-labelledby="hP1">
     <div class="title pt"><span class="badge p1 lg">P1</span><h2 id="hP1">Reserva manual</h2><span class="exp">Reserva hecha a mano: el algoritmo no la toca y se descuenta del stock antes que nada.</span></div>
@@ -169,7 +197,24 @@ tr.expfila td{background:#f8fafc;white-space:normal}
       <div><label>Reservas manuales activas</label><ul class="lista" id="listaManual"></ul></div>
     </div>
   </section>
+  <!-- P4 · P5 · Horizonte (en la misma pestaña que P1) -->
+  <section class="card" aria-labelledby="hP45">
+    <div class="title pt"><span class="badge p4 lg">P4</span><span class="badge p5 lg">P5</span><h2 id="hP45">Horizonte</h2><span class="exp">Lo que no es manual, urgente ni reserva de cliente se reparte por la fecha de entrega.</span></div>
+    <div class="body horiz">
+      <ul class="prios">
+        <li><span class="badge p4">P4</span><span><b>Dentro de horizonte:</b> entrega hasta la fecha de horizonte; reserva después de las reservas de cliente.</span></li>
+        <li><span class="badge p5">P5</span><span><b>Fuera de horizonte:</b> entrega posterior al horizonte (o sin horizonte); es lo último en reservar.</span></li>
+        <li><span class="badge info">=</span><span><b>A igual prioridad:</b> las partes de carga van antes que los pedidos y, después, la entrega más temprana.</span></li>
+      </ul>
+      <div class="form" style="margin-bottom:14px">
+        <div><label for="horizonte">Horizonte P4 (entregas hasta esta fecha)</label><input id="horizonte" type="date" onchange="cambiarHorizonte()"></div>
+        <div style="display:flex;align-items:flex-end"><button class="run big" type="button" style="width:100%" onclick="ejecutar()">Ejecutar algoritmo</button></div>
+      </div>
+    </div>
+  </section>
+  </div>
 
+  <div id="pan-p2" role="tabpanel" aria-labelledby="tab-p2" hidden>
   <!-- P2 · Urgentes -->
   <section class="card" aria-labelledby="hP2">
     <div class="title pt"><span class="badge p2 lg">P2</span><h2 id="hP2">Urgentes</h2><span class="exp">Partes de carga y pedidos marcados como urgentes: reservan antes que cualquier otra automática. Si un pedido es urgente, todas sus partes de carga lo son (también las que se creen después).</span></div>
@@ -190,42 +235,33 @@ tr.expfila td{background:#f8fafc;white-space:normal}
     <div class="subtitulo">Marcados como urgentes (<span id="uN">0</span>)</div>
     <div class="tabla"><table><thead><tr><th class="num" title="Orden en que el algoritmo reparte el stock">Turno</th><th>Parte de carga o pedido</th><th>Cliente</th><th>Material</th><th>Entrega</th><th class="num">Uds</th><th class="num">Con stock</th><th>Cobertura</th><th>Estado</th><th>Notas</th><th></th></tr></thead><tbody id="tbUrg"></tbody></table></div>
   </section>
+  </div>
+
+  <div id="pan-p3" role="tabpanel" aria-labelledby="tab-p3" hidden>
 
   <!-- P3 · Reserva de cliente -->
   <section class="card" aria-labelledby="hP3">
-    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Cantidad reservada a un cliente para un periodo, aunque no tenga pedido: va tras los urgentes y la descuentan lo ya expedido al cliente (se registra solo al expedir) y sus pedidos de ese periodo. Solo materiales MTS.</span></div>
+    <div class="title pt"><span class="badge p3 lg">P3</span><h2 id="hP3">Reserva de cliente</h2><span class="exp">Stock de seguridad para un cliente y un periodo, aunque no tenga pedido: reserva la cantidad entera tras los urgentes. Lo expedido y sus pedidos del periodo no la descuentan; se muestran para hacer el seguimiento. Solo materiales MTS.</span></div>
     <div class="body dos">
       <form id="fRC" class="form" onsubmit="guardarRC(event)">
         <div><label for="rcCodigo">Código cliente</label><input id="rcCodigo" list="dlCodigos" required placeholder="C001" oninput="cambiarCodigoRC()"><datalist id="dlCodigos"></datalist></div><div><label for="rcCliente">Nombre cliente</label><input id="rcCliente" list="dlClientes" placeholder="Aunque aún no tenga pedidos" oninput="validarRC()"><datalist id="dlClientes"></datalist></div>
         <div class="full"><label for="rcMaterial">Material</label><select id="rcMaterial" required onchange="cambiarMaterialRC()"></select></div>
         <div><label for="rcDesde">Desde</label><input id="rcDesde" type="date" required oninput="validarRC()"></div>
         <div><label for="rcHasta">Hasta</label><input id="rcHasta" type="date" required oninput="validarRC()"></div>
+        <div><label for="rcDias">Días a cubrir</label><input id="rcDias" type="number" min="1" max="365" step="1" value="15" oninput="validarRC()"></div>
+        <div class="full"><div class="prop" id="rcProp">Elige el material para ver la propuesta según su previsión.</div></div>
         <div><label for="rcUds">Cantidad (uds)</label><input id="rcUds" type="number" min="1" step="1" oninput="qtyDesdeUds('rc')"></div>
         <div><label for="rcPal">Cantidad (palets)</label><input id="rcPal" type="number" min="0" step="0.01" oninput="qtyDesdePal('rc')"></div>
         <div><label for="rcFactor">Uds por palet</label><input id="rcFactor" type="number" min="1" step="1" oninput="qtyDesdeUds('rc')"></div>
-        <div style="display:flex;align-items:flex-end"><button class="primary" id="rcGuardar" type="submit" style="width:100%">Reservar para el cliente</button></div>
-        <div class="full"><div class="pico" id="rcPico" hidden></div><div class="ayuda" id="rcAyuda">El cliente se reconoce por su código. El sistema elige los lotes MTS (el que cubra entero; si hay varios, el más antiguo). Un urgente puede quitarle stock; un P4 o P5 no.</div><div class="error" id="rcError" role="alert"></div></div>
+        <div style="display:flex;align-items:flex-end"><button class="primary" id="rcGuardar" type="submit" style="width:100%">Reservar stock de seguridad</button></div>
+        <div class="full"><div class="pico" id="rcPico" hidden></div><div class="ayuda" id="rcAyuda">El cliente se reconoce por su código. La cantidad la decides tú; la propuesta es la previsión media del material para los días a cubrir. Un urgente puede quitarle stock; un P4 o P5 no.</div><div class="error" id="rcError" role="alert"></div></div>
       </form>
-      <div class="tabla"><table class="compacta"><thead><tr><th>Cliente · material</th><th>Periodo</th><th class="num">Reservado</th><th class="num">Expedido</th><th class="num">En pedidos</th><th class="num">Sin pedido</th><th>Stock de lo sin pedido</th><th>Estado</th><th></th></tr></thead><tbody id="tbRC"></tbody></table></div>
+      <div class="tabla"><table class="compacta"><thead><tr><th>Cliente · material</th><th>Periodo</th><th class="num">Stock de seguridad</th><th class="num" title="Expediciones al cliente de este material dentro del periodo (seguimiento: no descuentan)">Expedido</th><th class="num" title="Pedidos y partes pendientes del cliente de este material con entrega en el periodo (seguimiento: no descuentan)">En pedidos</th><th>Con stock</th><th>Estado</th><th></th></tr></thead><tbody id="tbRC"></tbody></table></div>
     </div>
   </section>
+  </div>
 
-  <div class="grid2">
-    <!-- P4 · P5 · Horizonte -->
-    <section class="card" aria-labelledby="hP45">
-      <div class="title pt"><span class="badge p4 lg">P4</span><span class="badge p5 lg">P5</span><h2 id="hP45">Horizonte</h2></div>
-      <div class="body">
-        <ul class="prios">
-          <li><span class="badge p4">P4</span><span><b>Dentro de horizonte:</b> entrega hasta la fecha de horizonte; reserva después de las reservas de cliente.</span></li>
-          <li><span class="badge p5">P5</span><span><b>Fuera de horizonte:</b> entrega posterior al horizonte (o sin horizonte); es lo último en reservar.</span></li>
-          <li><span class="badge info">=</span><span><b>A igual prioridad:</b> las partes de carga van antes que los pedidos y, después, la entrega más temprana.</span></li>
-        </ul>
-        <div class="form">
-          <div><label for="horizonte">Horizonte P4 (entregas hasta esta fecha)</label><input id="horizonte" type="date" onchange="cambiarHorizonte()"></div>
-          <div style="display:flex;align-items:flex-end"><button class="run big" type="button" style="width:100%" onclick="ejecutar()">Ejecutar algoritmo</button></div>
-        </div>
-      </div>
-    </section>
+  <div id="pan-cli" role="tabpanel" aria-labelledby="tab-cli" hidden>
     <!-- Cobertura por cliente -->
     <section class="card" aria-labelledby="hCli">
       <div class="title"><h2 id="hCli">Cobertura por cliente</h2><span>Uds con stock sobre uds pedidas</span></div>
@@ -251,9 +287,11 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 // =====================================================================================
 // ALGORITMO DE RESERVAS — bloque idéntico en RESERVAS_ONDUPET.html y RESERVAS_ONDUPET_COMERCIAL.html
 // P1 manual se conserva · P2 urgente · P3 reserva de cliente · P4 dentro de horizonte · P5 fuera de horizonte
-// Orden: prioridad → parte antes que pedido (y, en P3, la reserva sin pedido al final)
+// Orden: prioridad → parte antes que pedido
 //        → dentro antes que fuera de horizonte → fecha de entrega → fecha creación nota / fecha pedido → nº de documento
 // Urgencia: un pedido urgente hace urgentes todas sus partes de carga.
+// Reserva de cliente (P3): stock de seguridad. Reserva su cantidad entera mientras está vigente; lo expedido y los
+//        pedidos del cliente no la descuentan (solo se informan para el seguimiento).
 // Clientes: se reconocen por su código (codigoCliente); si alguno no lo tiene, por el nombre.
 // Lotes: un material MTO (maestro de materiales) no tiene stock común: cada lote va solo al pedido para el que se
 //        fabricó. En los materiales MTS se elige el lote que cubra
@@ -336,37 +374,19 @@ function construirDemandas(S, hoy = fechaHoy()) {
   });
   D.sort(ordenDemandas);
 
-  // Reservas de cliente (P3): primero se descuenta lo ya expedido al cliente (tabla S.expediciones: mismo cliente y
-  // material, con fecha dentro del periodo; cada expedición cuenta una sola vez); después la consumen sus pedidos y
-  // partes de ese material con entrega dentro del periodo (en el orden anterior). Lo consumido de un no urgente sube
-  // a P3 y lo que sobra queda reservado para el cliente sin pedido.
+  // Reservas de cliente (P3) = stock de seguridad: cada reserva vigente de un material MTS pide su cantidad entera.
+  // Lo expedido al cliente (tabla S.expediciones) y sus pedidos y partes del periodo NO la descuentan: se calculan
+  // solo para el seguimiento (mismo cliente y material, con fecha dentro del periodo). Sus pedidos siguen con su prioridad.
   const enPeriodo = (rc, f) => !((rc.desde && (!f || f < rc.desde)) || (rc.hasta && (!f || f > rc.hasta)));
-  const expRestante = new Map((S.expediciones || []).filter(e => e && uds(e.cantidad) > 0).map(e => [e, uds(e.cantidad)]));
-  const expOrden = [...expRestante.keys()].sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
-  const consumo = new Map(), sinPedido = [], infoRC = new Map();
+  const sinPedido = [], infoRC = new Map();
   reservasClienteVigentes(S, hoy).filter(rc => !materialMTO(S, rc.material)).forEach(rc => {
-    let cupo = uds(rc.cantidad), expedido = 0;
-    expOrden.forEach(e => {
-      if (cupo <= 0 || !mismoCliente(e, rc) || e.material != rc.material || !enPeriodo(rc, e.fecha)) return;
-      const q = Math.min(cupo, expRestante.get(e));
-      if (q > 0) { expRestante.set(e, expRestante.get(e) - q); cupo -= q; expedido += q; }
-    });
-    D.forEach(d => {
-      if (cupo <= 0 || !mismoCliente(d, rc) || d.mat != rc.material || !enPeriodo(rc, d.f1)) return;
-      const ya = consumo.get(d) || 0, q = Math.min(cupo, d.cant - ya);
-      if (q > 0) { consumo.set(d, ya + q); cupo -= q; }
-    });
-    infoRC.set(rc.id, { expedido, consumido: uds(rc.cantidad) - expedido - cupo, sinPedido: cupo });
-    if (cupo > 0) sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material, cliente: rc.cliente, codigoCliente: rc.codigoCliente, cant: cupo, objetivo: cupo,
-      f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + [rc.codigoCliente, rc.cliente].filter(v => codigo(v)).join(' · '), regla: 'P3: reserva de cliente sin pedido; después de urgentes y antes de P4/P5' });
+    const expedido = (S.expediciones || []).filter(e => e && mismoCliente(e, rc) && e.material == rc.material && enPeriodo(rc, e.fecha)).reduce((a, e) => a + uds(e.cantidad), 0);
+    const enPedidos = D.filter(d => mismoCliente(d, rc) && d.mat == rc.material && enPeriodo(rc, d.f1)).reduce((a, d) => a + d.cant, 0);
+    infoRC.set(rc.id, { reservado: uds(rc.cantidad), expedido, enPedidos });
+    sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material, cliente: rc.cliente, codigoCliente: rc.codigoCliente, cant: uds(rc.cantidad), objetivo: uds(rc.cantidad),
+      f1: rc.desde || '', f2: rc.hasta || '', desc: 'Reserva ' + [rc.codigoCliente, rc.cliente].filter(v => codigo(v)).join(' · '), regla: 'P3: reserva de cliente (stock de seguridad); después de urgentes y antes de P4/P5' });
   });
-  const out = [];
-  D.forEach(d => {
-    const q = consumo.get(d) || 0;
-    if (!q || d.prio <= 2) { out.push({ ...d, objetivo: d.cant }); return; }
-    out.push({ ...d, prio: PRIO_RC, cant: q, objetivo: q, rc: true, regla: `P3: ${d.t === 'PARTE' ? 'parte' : 'pedido'} del cliente dentro de su reserva; después de urgentes y antes de P4/P5` });
-    if (q < d.cant) out.push({ ...d, cant: d.cant - q, objetivo: d.cant });
-  });
+  const out = D.map(d => ({ ...d, objetivo: d.cant }));
   const res = out.concat(sinPedido).sort(ordenDemandas);
   res.infoRC = infoRC;
   return res;
@@ -398,11 +418,12 @@ function calcularReservas(S, hoy = fechaHoy()) {
 // PANTALLA COMERCIAL — comparte datos con RESERVAS_ONDUPET.html (misma clave de almacenamiento)
 // =====================================================================================
 const KEY = 'ondupet_reservas_p2_p4_p5_partes_prioritarios_v4';
-const DIAS_RIESGO = 7;
+const DIAS_VISTA_DEFECTO = 7; // días vista del KPI de partes de carga (se puede cambiar en la pantalla)
+const DIAS_CUBRIR_DEFECTO = 15; // días a cubrir propuestos en la reserva de cliente
 const PALET_DEFECTO = 2500; // uds por palet propuestas si el material aún no tiene las suyas
 const $ = id => document.getElementById(id);
 
-function vacio() { return { settings: { horizonP4: '', udsPorPalet: {} }, pedidos: [], partes: [], stock: [], reservas: [], reservasCliente: [], materiales: [], expediciones: [] }; }
+function vacio() { return { settings: { horizonP4: '', udsPorPalet: {} }, pedidos: [], partes: [], stock: [], reservas: [], reservasCliente: [], materiales: [], expediciones: [], previsiones: [] }; }
 // Completa lo que falte y descarta elementos que no sean objetos (datos antiguos o dañados)
 function normalizar(s) {
   const obj = x => x && typeof x === 'object';
@@ -410,7 +431,7 @@ function normalizar(s) {
   s.settings = obj(s.settings) ? s.settings : {};
   s.settings.horizonP4 = s.settings.horizonP4 || '';
   s.settings.udsPorPalet = obj(s.settings.udsPorPalet) ? s.settings.udsPorPalet : {};
-  ['pedidos', 'partes', 'stock', 'reservas', 'reservasCliente', 'materiales', 'expediciones'].forEach(k => { s[k] = Array.isArray(s[k]) ? s[k].filter(obj) : []; });
+  ['pedidos', 'partes', 'stock', 'reservas', 'reservasCliente', 'materiales', 'expediciones', 'previsiones'].forEach(k => { s[k] = Array.isArray(s[k]) ? s[k].filter(obj) : []; });
   // Datos de versiones anteriores: expediciones apuntadas en la reserva → tabla de expediciones; tipo MTO del lote → maestro de materiales
   s.reservasCliente.forEach(rc => {
     if (Array.isArray(rc.expediciones)) rc.expediciones.filter(obj).forEach(e => { if (!s.expediciones.some(x => x.id === e.id)) s.expediciones.push({ ...e, codigoCliente: rc.codigoCliente, cliente: rc.cliente, material: rc.material }); });
@@ -512,8 +533,8 @@ function analizar() {
   D.forEach((d, i) => {
     if (d.t === 'CLIENTE') return;
     const key = d.t + ':' + d.id, x = porLinea.get(key);
-    if (!x) porLinea.set(key, { ...d, pos: i + 1, cant: d.objetivo, rcUds: d.rc ? d.cant : 0 });
-    else { x.cant = Math.max(x.cant, d.objetivo); x.prio = Math.min(x.prio, d.prio); if (d.rc) x.rcUds += d.cant; }
+    if (!x) porLinea.set(key, { ...d, pos: i + 1, cant: d.objetivo });
+    else { x.cant = Math.max(x.cant, d.objetivo); x.prio = Math.min(x.prio, d.prio); }
   });
   const lineas = [...porLinea.values()].map(d => {
     const parte = d.t === 'PARTE' ? S.partes.find(x => x.id == d.id) : null;
@@ -537,10 +558,10 @@ function analizar() {
   });
   const hoy = hoyISO();
   const rcs = S.reservasCliente.map(rc => {
-    const info = D.infoRC.get(rc.id) || { expedido: 0, consumido: 0, sinPedido: 0 };
-    const vigente = !rc.hasta || rc.hasta >= hoy;
+    const info = D.infoRC.get(rc.id), vigente = !rc.hasta || rc.hasta >= hoy;
     const asignado = suma(res.filter(r => r.destinoTipo === 'CLIENTE' && r.destinoId == rc.id && matLote(r) == rc.material), r => ef.get(r) || 0);
-    return { rc, vigente, expedido: vigente ? info.expedido : 0, consumido: vigente ? info.consumido : 0, sinPedido: vigente ? info.sinPedido : 0, asignado };
+    // info: seguimiento calculado por el algoritmo (solo reservas vigentes de materiales MTS)
+    return { rc, vigente, activa: !!info, reservado: +rc.cantidad || 0, expedido: info ? info.expedido : 0, enPedidos: info ? info.enPedidos : 0, asignado };
   });
   return { D, lineas, linea, estado, pedidos, mats, rcs };
 }
@@ -557,31 +578,71 @@ function tarjeta([badge, titulo, valor, valor2, sub, clase, id]) {
   return `<div class="kpi ${clase || ''}"${id ? ` id="${id}"` : ''}><small>${badge ? `<span class="badge ${badge}">${badge.toUpperCase()}</span>` : ''}${esc(titulo)}</small><b>${esc(valor)}</b>${valor2 ? `<em>${esc(valor2)}</em>` : ''}<span>${esc(sub)}</span></div>`;
 }
 function renderKPIs(A) {
-  const L = A.lineas, hoy = hoyISO(), limite = hoyISO(DIAS_RIESGO);
+  const L = A.lineas, dv = diasVista(), limite = hoyISO(dv);
   // KPIs del algoritmo
   const man = S.reservas.filter(r => r.modo === 'MANUAL');
   const palMan = suma(man, r => palDe(+r.cantidad || 0, matLote(r) || r.material));
   const urg = L.filter(d => d.prio === 2), urgSin = urg.filter(d => d.pend > 0), palUrg = suma(urgSin, d => palDe(d.pend, d.mat));
-  const rcVig = A.rcs.filter(x => x.vigente);
+  const rcVig = A.rcs.filter(x => x.activa);
   const palRC = suma(S.reservas.filter(r => r.modo === 'AUTO' && r.prioridad == PRIO_RC), r => palDe(+r.cantidad || 0, r.material));
-  const palExp = suma(rcVig, x => palDe(x.expedido, x.rc.material));
+  const palSeg = suma(rcVig, x => palDe(x.reservado, x.rc.material)), palExp = suma(rcVig, x => palDe(x.expedido, x.rc.material));
   $('kpisAlg').innerHTML = [
     ['p1', 'Reservado a mano', palK(palMan), '', `${pl(man.length, 'reserva manual', 'reservas manuales')} · ${fmt(suma(man, r => +r.cantidad || 0))} uds`, '', 'kP1'],
     ['p2', 'Urgentes sin cubrir', urg.length ? `${urgSin.length} / ${urg.length}` : '0', `${palK(palUrg)} sin cubrir`, 'Partes de carga y pedidos urgentes sin todo su stock', urgSin.length ? 'mal' : 'ok', 'kP2'],
-    ['p3', 'Reservado para clientes', palK(palRC), `${palK(palRC + palExp)} contando lo expedido`, rcVig.length ? `${pl(rcVig.length, 'reserva activa', 'reservas activas')} de ${pl(uniq(rcVig.map(x => codigo(x.rc.codigoCliente) || codigo(x.rc.cliente))).length, 'cliente', 'clientes')} · ${palK(palExp)} ya expedidos` : 'No hay reservas de cliente activas', '', 'kP3'],
+    ['p3', 'Reservado para clientes', palK(palRC), rcVig.length ? `de ${palK(palSeg)} de stock de seguridad` : '', rcVig.length ? `${pl(rcVig.length, 'reserva activa', 'reservas activas')} de ${pl(uniq(rcVig.map(x => codigo(x.rc.codigoCliente) || codigo(x.rc.cliente))).length, 'cliente', 'clientes')} · ${palK(palExp)} expedidos en sus periodos` : 'No hay reservas de cliente activas', rcVig.length && palRC + 1e-9 < palSeg ? 'med' : '', 'kP3'],
   ].map(tarjeta).join('');
-  // KPIs de servicio: solo partes de carga con entrega en los próximos días y cobertura de la cartera
-  const partes = L.filter(d => d.t === 'PARTE' && d.f1 && d.f1 <= limite);
-  const malas = partes.filter(d => d.pend > 0).sort((a, b) => (a.f1 || '').localeCompare(b.f1 || ''));
-  const sinRes = malas.filter(d => d.tot <= 0).length, venc = malas.filter(d => d.f1 < hoy).length;
+  // KPIs de servicio: partes de carga con entrega en los próximos días (días vista configurables) y cobertura de la cartera
+  const partes = partesVista(A, true), malas = partes.filter(d => d.pend > 0);
+  const sinRes = malas.filter(d => d.tot <= 0).length, venc = malas.filter(d => d.f1 < hoyISO()).length, palFalta = suma(malas, d => palDe(d.pend, d.mat));
   const P = A.pedidos, uds = suma(P, p => p.cant), cub = suma(P, p => p.cub), cobPct = pct(cub, uds);
-  $('kpisServ').innerHTML = [
-    ['', `Partes de carga a ${DIAS_RIESGO} días sin reserva completa`, partes.length ? `${malas.length} / ${partes.length}` : '0',
-      malas.length ? (fmtPalK(suma(malas, d => palDe(d.pend, d.mat))) === '1' ? 'falta 1 palet' : `faltan ${palK(suma(malas, d => palDe(d.pend, d.mat)))}`) : '',
-      malas.length ? `${sinRes} sin reserva · ${pl(malas.length - sinRes, 'incompleta', 'incompletas')} · entrega hasta ${fecha(limite)}${venc ? ` (${venc} con fecha ya pasada)` : ''}: ${malas.slice(0, 4).map(d => `${d.desc} (${fecha(d.f1).slice(0, 5)})`).join(', ')}${malas.length > 4 ? '…' : ''}`
-        : `Todas las partes de carga con entrega hasta ${fecha(limite)} tienen su stock`, malas.length ? 'mal' : 'ok', 'kPartes'],
+  $('kpisServ').innerHTML = `<div class="kpi ${malas.length ? 'mal' : 'ok'}" id="kPartes"><small>Partes de carga a <input id="diasVista" class="dias" type="number" min="1" max="365" step="1" value="${dv}" aria-label="Días vista" onchange="cambiarDiasVista(this.value)"> días sin reserva completa</small>` +
+    `<b>${malas.length} / ${partes.length}</b>${malas.length ? `<em>${fmtPalK(palFalta) === '1' ? 'falta 1 palet' : `faltan ${palK(palFalta)}`}</em>` : ''}` +
+    `<span>${malas.length ? `${sinRes} sin reserva · ${pl(malas.length - sinRes, 'incompleta', 'incompletas')} · entrega hasta ${fecha(limite)}${venc ? ` (${venc} con fecha ya pasada)` : ''}` : partes.length ? `Todas las partes de carga con entrega hasta ${fecha(limite)} tienen su stock` : `No hay partes de carga con entrega hasta ${fecha(limite)}`}</span>` +
+    `<button class="link" type="button" id="verDet" onclick="verDetallePartes()">${DET_ABIERTO ? 'Ocultar detalle' : 'Ver detalle'}</button></div>` +
+    [
     ['', 'Cobertura de la cartera', uds ? cobPct + '%' : '—', '', `${fmt(cub)} de ${fmt(uds)} uds pedidas ya tienen stock reservado`, !uds ? '' : cobPct >= 90 ? 'ok' : cobPct >= 60 ? 'med' : 'mal', 'kCob'],
   ].map(tarjeta).join('');
+}
+// Días vista del KPI de partes de carga (guardados en la configuración; por defecto 7)
+function diasVista() { const v = Math.round(+S.settings.diasVistaPartes); return v >= 1 && v <= 365 ? v : DIAS_VISTA_DEFECTO; }
+function cambiarDiasVista(v) {
+  const n = Math.round(+v);
+  if (!(n >= 1 && n <= 365)) { aviso('Indica entre 1 y 365 días'); render(); return; }
+  S.settings.diasVistaPartes = n; guardar(); render();
+}
+// Partes de carga con entrega hasta hoy + días vista (incluye las de fecha ya pasada que siguen en cartera)
+function partesVista(A, todas) {
+  const lim = hoyISO(diasVista());
+  return A.lineas.filter(d => d.t === 'PARTE' && d.f1 && d.f1 <= lim && (todas || d.pend > 0))
+    .sort((a, b) => a.f1.localeCompare(b.f1) || (a.pos || 0) - (b.pos || 0));
+}
+let DET_ABIERTO = false;
+function verDetallePartes(v) {
+  DET_ABIERTO = v === undefined ? !DET_ABIERTO : !!v;
+  render();
+  if (DET_ABIERTO) $('detPartes').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function renderDetallePartes(A) {
+  $('detPartes').hidden = !DET_ABIERTO;
+  if (!DET_ABIERTO) return;
+  const todas = $('detTodas').checked, ds = partesVista(A, todas), hoy = hoyISO(), dv = diasVista();
+  $('hDet').textContent = `Partes de carga con entrega hasta ${fecha(hoyISO(dv))} (${dv} día${dv === 1 ? '' : 's'})${todas ? '' : ' sin reserva completa'}`;
+  $('detSub').textContent = `${ds.length} parte${ds.length === 1 ? '' : 's'} · ${fmt(suma(ds, d => d.pend))} uds pendientes`;
+  $('tbDet').innerHTML = ds.length ? ds.map(d => {
+    const p = d.pedido || {}, pal = txtPalets(d.pend, d.mat), est = A.estado(d.cub, d.cant);
+    return `<tr><td><b>${esc(d.desc)}</b></td><td>${fecha(d.f1)}${d.f1 < hoy ? ' <span class="badge bad">Fecha pasada</span>' : ''}</td>` +
+      `<td class="num"><b>${fmt(d.pend)}</b>${pal ? ` <small class="muted">(${pal})</small>` : ''}<br><small class="muted">de ${fmt(d.cant)} uds</small></td>` +
+      `<td>${esc(d.mat)}</td><td>${esc(cliTxt(p))}</td><td>${esc(p.numero || '—')}</td><td><span class="badge p${d.prio}">${etiquetaPrio(d.prio)}</span></td><td>${badgeEstado(est)}</td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="empty">${todas ? 'No hay partes de carga en estos días.' : 'Todas las partes de carga de estos días tienen su stock reservado.'}</td></tr>`;
+}
+// Pestañas P1 (con P4/P5) · P2 · P3 · Cobertura por cliente; se recuerda la última en este navegador
+const PESTANAS = ['p1', 'p2', 'p3', 'cli'];
+let PESTANA = 'p1';
+try { const v = localStorage.getItem('ondupet_comercial_pestana'); if (PESTANAS.includes(v)) PESTANA = v; } catch (e) { /* sin almacenamiento */ }
+function pestana(id) {
+  PESTANA = PESTANAS.includes(id) ? id : 'p1';
+  PESTANAS.forEach(t => { $('tab-' + t).setAttribute('aria-selected', String(t === PESTANA)); $('pan-' + t).hidden = t !== PESTANA; });
+  try { localStorage.setItem('ondupet_comercial_pestana', PESTANA); } catch (e) { /* sin almacenamiento */ }
 }
 function barra(c, q) {
   const p = Math.min(100, pct(c, q));
@@ -825,6 +886,37 @@ function quitarUrgente(t, id) {
 // P3 · Reserva de cliente
 // ---------------------------------------------------------------------------------
 function cambiarMaterialRC() { qtyMaterial('rc', $('rcMaterial').value); }
+// Propuesta de stock de seguridad: previsión media mensual del material en los 3 meses que empiezan en el mes de "desde",
+// pasada a uds por día (mes = 30 días) y multiplicada por los días a cubrir. Ej.: 30 uds/mes y 15 días → 15 uds.
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function mesesDesde(f, n) {
+  const [y, m] = String(f || hoyISO()).split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => { const d = new Date(y, m - 1 + i, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+}
+function txtMes(mes) { return MESES[+mes.slice(5, 7) - 1] + ' ' + mes.slice(0, 4); }
+function propuestaRC(material, desde, dias) {
+  const meses = mesesDesde(desde, 3);
+  const porMes = meses.map(mes => { const fs = S.previsiones.filter(p => p.material == material && String(p.mes).slice(0, 7) === mes); return { mes, hay: fs.length > 0, uds: suma(fs, p => uds(p.cantidad)) }; });
+  const con = porMes.filter(x => x.hay);
+  if (!con.length) return { meses, sin: true };
+  const mensual = suma(con, x => x.uds) / con.length, diaria = mensual / 30;
+  return { meses, faltan: porMes.filter(x => !x.hay).map(x => x.mes), mensual, diaria, dias, uds: Math.round(diaria * dias) };
+}
+let PROP_RC = null;
+function renderPropuestaRC() {
+  const mat = $('rcMaterial').value, dias = Math.round(+$('rcDias').value), el = $('rcProp');
+  PROP_RC = null;
+  if (!mat) { el.textContent = 'Elige el material para ver la propuesta según su previsión.'; return; }
+  if (materialMTO(S, mat)) { el.textContent = 'Material MTO: no admite reserva de cliente.'; return; }
+  if (!(dias >= 1)) { el.textContent = 'Indica los días a cubrir para calcular la propuesta.'; return; }
+  const pr = propuestaRC(mat, $('rcDesde').value, dias), rango = `${txtMes(pr.meses[0])} – ${txtMes(pr.meses[2])}`;
+  if (pr.sin) { el.innerHTML = `Sin previsión de ${esc(mat)} para ${rango}: indica la cantidad a mano.`; return; }
+  PROP_RC = pr;
+  const pal = txtPalets(pr.uds, mat);
+  el.innerHTML = `<b>Propuesta: ${fmt(pr.uds)} uds${pal ? ' (' + pal + ')' : ''}</b> · previsión media de ${esc(mat)} en ${rango}: ${fmt(pr.mensual)} uds/mes ` +
+    `(${fmt(pr.diaria)} uds/día) × ${dias} día${dias === 1 ? '' : 's'}${pr.faltan.length ? ` · sin previsión para ${pr.faltan.map(txtMes).join(', ')} (media de los meses con previsión)` : ''}.` +
+    (pr.uds > 0 ? `<br><button class="secondary mini" type="button" id="rcUsarProp" onclick="qtyFijar('rc', PROP_RC.uds)">Usar propuesta</button>` : '');
+}
 // Clientes conocidos (de los pedidos): código → nombre
 function clientesConocidos() { const m = new Map(); S.pedidos.forEach(p => { const c = codigo(p.codigoCliente); if (c && !m.has(c)) m.set(c, p.cliente || ''); }); return m; }
 function cambiarCodigoRC() { const n = clientesConocidos().get(codigo($('rcCodigo').value)); if (n) $('rcCliente').value = n; validarRC(); }
@@ -835,10 +927,13 @@ function validarRC() {
   else if (d1 && d2 && d2 < d1) err = 'La fecha "hasta" no puede ser anterior a "desde".';
   else if (d2 && d2 < hoyISO()) err = 'El periodo ya ha terminado.';
   else if ($('rcUds').value !== '' && (!(u > 0) || !Number.isInteger(u))) err = 'La cantidad debe ser un número entero de uds mayor que 0.';
+  const dias = $('rcDias').value;
+  if (!err && dias !== '' && !(Math.round(+dias) >= 1 && Math.round(+dias) <= 365)) err = 'Los días a cubrir deben estar entre 1 y 365.';
   $('rcError').textContent = err;
+  renderPropuestaRC();
   if (mat) {
     const libre = suma(S.stock.filter(s => s.material == mat), s => Math.max(0, (+s.cantidad || 0) - reservadoLote(S.reservas, s.id))), f = qtyFactor('rc');
-    $('rcAyuda').textContent = `${mat}: ${fmt(libre)} uds libres ahora${f ? ' (' + txtPal(libre / f) + ')' : ''}. Si no basta, la reserva toma stock de pedidos P4 y P5; nunca de urgentes ni de reservas manuales. El sistema elige los lotes MTS: el que cubra entero y, si hay varios, el más antiguo.`;
+    $('rcAyuda').textContent = `${mat}: ${fmt(libre)} uds libres ahora${f ? ' (' + txtPal(libre / f) + ')' : ''}. Si no basta, la reserva toma stock de pedidos P4 y P5; nunca de urgentes ni de reservas manuales. La cantidad queda reservada entera durante todo el periodo: lo expedido y los pedidos del cliente no la descuentan.`;
   }
   $('rcGuardar').disabled = !cli || !mat || !d1 || !d2 || !(u > 0) || !!err;
 }
@@ -850,27 +945,30 @@ function renderRC(A) {
   $('dlClientes').innerHTML = uniq(S.pedidos.map(p => p.cliente)).map(c => `<option value="${esc(c)}">`).join('');
   if (!$('rcDesde').value) $('rcDesde').value = hoyISO();
   if (!$('rcHasta').value) $('rcHasta').value = hoyISO(30);
+  if ($('rcDias').value === '') $('rcDias').value = DIAS_CUBRIR_DEFECTO;
   qtyMaterial('rc', $('rcMaterial').value);
   const uds = (u, m) => `${fmt(u)}${txtPalets(u, m) ? `<br><small class="muted">${txtPalets(u, m)}</small>` : ''}`;
-  $('tbRC').innerHTML = A.rcs.length ? A.rcs.map(({ rc, vigente, expedido, consumido, sinPedido, asignado }) => {
+  $('tbRC').innerHTML = A.rcs.length ? A.rcs.map(({ rc, vigente, activa, reservado, expedido, enPedidos, asignado }) => {
     const est = !vigente ? '<span class="badge info">Vencida: ya no reserva</span>'
-      : sinPedido === 0 ? '<span class="badge ok">Cubierta por pedidos y expediciones</span>'
-      : asignado >= sinPedido ? '<span class="badge ok">Con stock</span>' : `<span class="badge warn">Faltan ${fmt(sinPedido - asignado)}</span>`;
-    const abierta = ABIERTA_EXP === rc.id;
+      : !activa ? '<span class="badge info">Material MTO: no reserva</span>'
+      : asignado >= reservado ? '<span class="badge ok">Con stock</span>' : `<span class="badge warn">Faltan ${fmt(reservado - asignado)}</span>`;
+    const abierta = ABIERTA_EXP === rc.id, seg = vigente && activa;
+    const origen = rc.diasCubrir ? `<br><small class="muted">${rc.diasCubrir} días${rc.origenCantidad === 'PROPUESTA' ? ' · propuesta' : ' · a mano'}</small>` : '';
     let h = `<tr><td><b>${esc(cliTxt(rc))}</b><br><small class="muted">${esc(rc.material)}</small></td><td>${fecha(rc.desde)}<br><small class="muted">a ${fecha(rc.hasta)}</small></td>` +
-      `<td class="num">${uds(+rc.cantidad, rc.material)}</td><td class="num">${expedido ? uds(expedido, rc.material) : '0'}</td><td class="num">${vigente ? fmt(consumido) : '—'}</td><td class="num">${vigente ? uds(sinPedido, rc.material) : '—'}</td>` +
-      `<td>${vigente && sinPedido ? barra(asignado, sinPedido) : '<span class="muted">—</span>'}</td><td>${est}</td>` +
-      `<td><div class="acciones"><button class="secondary mini" type="button" data-id="${esc(rc.id)}" onclick="abrirExp(this.dataset.id)">${abierta ? 'Ocultar' : 'Expediciones'}</button><button class="danger mini" type="button" data-id="${esc(rc.id)}" onclick="quitarRC(this.dataset.id)">Quitar</button></div></td></tr>`;
+      `<td class="num">${uds(reservado, rc.material)}${origen}</td><td class="num">${seg ? uds(expedido, rc.material) : '—'}</td><td class="num">${seg ? uds(enPedidos, rc.material) : '—'}</td>` +
+      `<td>${seg ? barra(asignado, reservado) : '<span class="muted">—</span>'}</td><td>${est}</td>` +
+      `<td><div class="acciones"><button class="secondary mini" type="button" data-id="${esc(rc.id)}" onclick="abrirExp(this.dataset.id)">${abierta ? 'Ocultar' : 'Seguimiento'}</button><button class="danger mini" type="button" data-id="${esc(rc.id)}" onclick="quitarRC(this.dataset.id)">Quitar</button></div></td></tr>`;
     if (abierta) {
-      const exps = expedicionesDe(rc);
-      const lista = exps.map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds${e.albaran ? ' · ' + esc(e.albaran) : ''}</span>`).join('') || '<span class="muted">Ninguna expedición de este cliente y material dentro del periodo.</span>';
-      h += `<tr class="expfila"><td colspan="9"><div class="ayuda">Expediciones registradas automáticamente al expedir el material (mismo cliente y material, dentro del periodo): ${lista}` +
-        `${vigente && exps.length ? `<br>Descuentan ${fmt(expedido)} uds de esta reserva${expedido < suma(exps, e => +e.cantidad || 0) ? ' (cada expedición cuenta una sola vez: el resto ya lo descontó otra reserva o supera la cantidad reservada)' : ''}.` : ''}</div></td></tr>`;
+      const exps = expedicionesDe(rc), lin = A.lineas.filter(d => mismoCliente(d, rc) && d.mat == rc.material && d.f1 && !(rc.desde && d.f1 < rc.desde) && !(rc.hasta && d.f1 > rc.hasta));
+      const listaE = exps.map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds${e.albaran ? ' · ' + esc(e.albaran) : ''}</span>`).join('') || '<span class="muted">ninguna.</span>';
+      const listaP = lin.map(d => `<span class="badge info" style="margin:2px">${esc(d.desc)} · ${fecha(d.f1)} · ${fmt(d.cant)} uds</span>`).join('') || '<span class="muted">ninguno.</span>';
+      h += `<tr class="expfila"><td colspan="8"><div class="ayuda"><b>Seguimiento del periodo</b> (no descuenta de la reserva: es stock de seguridad).<br>` +
+        `Expediciones registradas al expedir (mismo cliente y material): ${listaE}<br>Pedidos y partes pendientes con entrega en el periodo: ${listaP}</div></td></tr>`;
     }
     return h;
-  }).join('') : '<tr><td colspan="9" class="empty">No hay reservas de cliente.</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="empty">No hay reservas de cliente.</td></tr>';
 }
-// Expediciones de la tabla que pueden descontar de una reserva de cliente: mismo cliente y material, dentro del periodo
+// Expediciones de la tabla del mismo cliente y material dentro del periodo de la reserva (para el seguimiento)
 function expedicionesDe(rc) {
   return S.expediciones.filter(e => uds(e.cantidad) > 0 && mismoCliente(e, rc) && e.material == rc.material && e.fecha && !(rc.desde && e.fecha < rc.desde) && !(rc.hasta && e.fecha > rc.hasta))
     .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
@@ -881,14 +979,15 @@ function guardarRC(e) {
   if ($('rcGuardar').disabled) return;
   const mat = $('rcMaterial').value;
   const rc = { id: nuevoId('RC'), codigoCliente: codigo($('rcCodigo').value), cliente: $('rcCliente').value.trim().toUpperCase(), material: mat, cantidad: Math.round(+$('rcUds').value),
-    desde: $('rcDesde').value, hasta: $('rcHasta').value, creada: new Date().toISOString(), origen: 'COMERCIAL' };
+    desde: $('rcDesde').value, hasta: $('rcHasta').value, diasCubrir: Math.round(+$('rcDias').value) || null, propuesta: PROP_RC ? PROP_RC.uds : null,
+    origenCantidad: PROP_RC && PROP_RC.uds === Math.round(+$('rcUds').value) ? 'PROPUESTA' : 'MANUAL', creada: new Date().toISOString(), origen: 'COMERCIAL' };
   const pierden = lineasQuePierden(calcularReservas(S).reservas, simular(sim => sim.reservasCliente.push(rc)));
   if (!confirmarPerdidas(pierden, `La reserva para ${cliTxt(rc)}`)) return;
   recordarFactor('rc', mat);
   S.reservasCliente.push(rc);
   $('rcUds').value = ''; $('rcPal').value = '';
   ejecutar(false);
-  aviso(`Reservadas ${fmt(rc.cantidad)} uds${txtPalets(rc.cantidad, mat) ? ' (' + txtPalets(rc.cantidad, mat) + ')' : ''} de ${mat} para ${cliTxt(rc)}`);
+  aviso(`Stock de seguridad de ${fmt(rc.cantidad)} uds${txtPalets(rc.cantidad, mat) ? ' (' + txtPalets(rc.cantidad, mat) + ')' : ''} de ${mat} para ${cliTxt(rc)}`);
 }
 function quitarRC(id) {
   const rc = S.reservasCliente.find(x => x.id == id); if (!rc) return;
@@ -937,6 +1036,10 @@ function render() {
   $('horizonte').value = S.settings.horizonP4 || '';
   const A = analizar();
   renderKPIs(A);
+  renderDetallePartes(A);
+  const urgSin = A.lineas.filter(d => d.prio === 2 && d.pend > 0).length, rcFaltan = A.rcs.filter(x => x.vigente && x.activa && x.asignado < x.reservado).length;
+  $('cntP2').hidden = !urgSin; $('cntP2').textContent = urgSin; $('cntP2').title = `${urgSin} urgente(s) sin todo su stock`;
+  $('cntP3').hidden = !rcFaltan; $('cntP3').textContent = rcFaltan; $('cntP3').title = `${rcFaltan} reserva(s) de cliente sin todo su stock`;
   renderFormManual();
   renderP2(A);
   renderRC(A);
@@ -956,7 +1059,7 @@ function exportar() {
 }
 function copiaValida(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.pedidos) || !Array.isArray(s.stock)) return false;
-  if (['partes', 'reservas', 'reservasCliente', 'materiales', 'expediciones'].some(k => s[k] != null && !Array.isArray(s[k]))) return false;
+  if (['partes', 'reservas', 'reservasCliente', 'materiales', 'expediciones', 'previsiones'].some(k => s[k] != null && !Array.isArray(s[k]))) return false;
   const obj = x => !!x && typeof x === 'object';
   const txt = v => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number';
   const uds = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(+v) && +v >= 0;
@@ -966,6 +1069,7 @@ function copiaValida(s) {
     && s.stock.every(st => obj(st) && txt(st.id) && txt(st.material) && uds(st.cantidad) && dia(st.fechaNotificacion))
     && (s.reservas || []).every(r => obj(r) && txt(r.id) && txt(r.stockId) && txt(r.destinoId) && uds(r.cantidad))
     && (s.materiales || []).every(m => obj(m) && txt(m.material))
+    && (s.previsiones || []).every(p => obj(p) && txt(p.material) && typeof p.mes === 'string' && /^\d{4}-\d{2}/.test(p.mes) && uds(p.cantidad))
     && (s.expediciones || []).every(e => obj(e) && txt(e.material) && (txt(e.codigoCliente) || txt(e.cliente)) && uds(e.cantidad) && dia(e.fecha))
     && (s.reservasCliente || []).every(rc => obj(rc) && txt(rc.id) && (txt(rc.cliente) || txt(rc.codigoCliente)) && txt(rc.material) && uds(rc.cantidad) && dia(rc.desde) && dia(rc.hasta)
       && (rc.expediciones == null || (Array.isArray(rc.expediciones) && rc.expediciones.every(e => obj(e) && uds(e.cantidad) && dia(e.fecha)))));
@@ -992,6 +1096,11 @@ function importar(ev) {
 function cargarDemo() {
   if ((S.pedidos.length || S.stock.length) && !confirm('Se sustituirán los pedidos, partes, stock y reservas actuales por datos de ejemplo (también en la pantalla de planificación). ¿Continuar?')) return;
   const d = n => hoyISO(n);
+  // Previsión mensual de los 3 próximos meses (empezando por el actual): ONDUPET-001 media 15.000 uds/mes
+  const PREV_DEMO = [];
+  mesesDesde(hoyISO(), 3).forEach((mes, i) => {
+    PREV_DEMO.push({ material: 'ONDUPET-001', mes, cantidad: [12000, 15000, 18000][i] }, { material: 'ONDUPET-002', mes, cantidad: 6000 }, { material: 'ONDUPET-003', mes, cantidad: [3000, 3000, 0][i] });
+  });
   const COD = { 'TRANSPORTES NORTE': 'C100', 'DISTRIBUCIONES SUR': 'C101', 'EMBALAJES LEVANTE': 'C102', 'CARTONAJES CENTRO': 'C103', 'PACKAGING ESTE': 'C104' };
   const ped = (id, cliente, material, entrega, cantidad, urgente = false, fp = -10) => ({ id, numero: 'PV-2026-' + id.slice(2), codigoCliente: COD[cliente], cliente, fechaPedido: d(fp), fechaEntrega: d(entrega), material, cantidad, urgente });
   const parte = (id, pedidoId, entrega, cantidad, urgente = false, fc = -3) => ({ id, numero: 'NC-2026-' + id.slice(2), pedidoId, fechaCreacion: d(fc), fechaEntrega: d(entrega), cantidad, urgente });
@@ -1027,6 +1136,7 @@ function cargarDemo() {
     materiales: [
       { material: 'ONDUPET-001', tipo: 'MTS' }, { material: 'ONDUPET-002', tipo: 'MTS' }, { material: 'ONDUPET-003', tipo: 'MTS' }, { material: 'ONDUPET-004', tipo: 'MTO' },
     ],
+    previsiones: PREV_DEMO,
     expediciones: [
       { id: 'EX-DEMO-1', fecha: d(-5), albaran: 'ALB-2026-0501', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 500 },
       { id: 'EX-DEMO-2', fecha: d(-20), albaran: 'ALB-2026-0420', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 300 },
@@ -1036,8 +1146,8 @@ function cargarDemo() {
       { id: 'RM-DEMO-1', prioridad: 1, modo: 'MANUAL', stockId: 'ST-A1', material: 'ONDUPET-001', destinoTipo: 'PEDIDO', destinoId: 'PV1005', cantidad: 800, fechaOrden: 'MANUAL', regla: 'Reserva manual inquebrantable', origen: 'COMERCIAL' },
     ],
     reservasCliente: [
-      { id: 'RC-DEMO-1', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 5000, desde: d(-10), hasta: d(30), creada: new Date().toISOString(), origen: 'COMERCIAL' },
-      { id: 'RC-DEMO-2', codigoCliente: 'C200', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-003', cantidad: 500, desde: d(0), hasta: d(60), creada: new Date().toISOString(), origen: 'COMERCIAL' },
+      { id: 'RC-DEMO-1', codigoCliente: 'C102', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-001', cantidad: 2500, desde: d(-10), hasta: d(30), diasCubrir: 5, propuesta: 2500, origenCantidad: 'PROPUESTA', creada: new Date().toISOString(), origen: 'COMERCIAL' },
+      { id: 'RC-DEMO-2', codigoCliente: 'C200', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-003', cantidad: 500, desde: d(0), hasta: d(60), diasCubrir: 5, propuesta: 500, origenCantidad: 'MANUAL', creada: new Date().toISOString(), origen: 'COMERCIAL' },
     ],
   });
   ABIERTA_EXP = null;
@@ -1045,6 +1155,7 @@ function cargarDemo() {
   aviso('Datos de ejemplo cargados y algoritmo ejecutado');
 }
 
+pestana(PESTANA);
 try { render(); } catch (e) {
   console.error(e);
   S = vacio(); render();
