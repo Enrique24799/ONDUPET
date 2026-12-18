@@ -249,6 +249,7 @@ tr.expfila td{background:#f8fafc;white-space:normal}
         <div><label for="rcDesde">Desde</label><input id="rcDesde" type="date" required oninput="validarRC()"></div>
         <div><label for="rcHasta">Hasta</label><input id="rcHasta" type="date" required oninput="validarRC()"></div>
         <div><label for="rcDias">Días a cubrir</label><input id="rcDias" type="number" min="1" max="365" step="1" value="15" oninput="validarRC()"></div>
+        <div><label for="rcMeses" title="Meses de previsión para la media, empezando por el mes de &quot;desde&quot; (1 = solo ese mes)">Meses de previsión</label><input id="rcMeses" type="number" min="1" max="12" step="1" value="3" oninput="validarRC()"></div>
         <div class="full"><div class="prop" id="rcProp">Elige el material para ver la propuesta según su previsión.</div></div>
         <div><label for="rcUds">Cantidad (uds)</label><input id="rcUds" type="number" min="1" step="1" oninput="qtyDesdeUds('rc')"></div>
         <div><label for="rcPal">Cantidad (palets)</label><input id="rcPal" type="number" min="0" step="0.01" oninput="qtyDesdePal('rc')"></div>
@@ -420,6 +421,7 @@ function calcularReservas(S, hoy = fechaHoy()) {
 const KEY = 'ondupet_reservas_p2_p4_p5_partes_prioritarios_v4';
 const DIAS_VISTA_DEFECTO = 7; // días vista del KPI de partes de carga (se puede cambiar en la pantalla)
 const DIAS_CUBRIR_DEFECTO = 15; // días a cubrir propuestos en la reserva de cliente
+const MESES_PREVISION_DEFECTO = 3; // meses de previsión para la media (desde el mes de "desde")
 const PALET_DEFECTO = 2500; // uds por palet propuestas si el material aún no tiene las suyas
 const $ = id => document.getElementById(id);
 
@@ -886,7 +888,7 @@ function quitarUrgente(t, id) {
 // P3 · Reserva de cliente
 // ---------------------------------------------------------------------------------
 function cambiarMaterialRC() { qtyMaterial('rc', $('rcMaterial').value); }
-// Propuesta de stock de seguridad: previsión media mensual del material en los 3 meses que empiezan en el mes de "desde",
+// Propuesta de stock de seguridad: previsión media mensual del material en los N meses (3 por defecto) que empiezan en el mes de "desde",
 // pasada a uds por día (mes = 30 días) y multiplicada por los días a cubrir. Ej.: 30 uds/mes y 15 días → 15 uds.
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function mesesDesde(f, n) {
@@ -894,8 +896,8 @@ function mesesDesde(f, n) {
   return Array.from({ length: n }, (_, i) => { const d = new Date(y, m - 1 + i, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
 }
 function txtMes(mes) { return MESES[+mes.slice(5, 7) - 1] + ' ' + mes.slice(0, 4); }
-function propuestaRC(material, desde, dias) {
-  const meses = mesesDesde(desde, 3);
+function propuestaRC(material, desde, dias, nMeses = MESES_PREVISION_DEFECTO) {
+  const meses = mesesDesde(desde, nMeses);
   const porMes = meses.map(mes => { const fs = S.previsiones.filter(p => p.material == material && String(p.mes).slice(0, 7) === mes); return { mes, hay: fs.length > 0, uds: suma(fs, p => uds(p.cantidad)) }; });
   const con = porMes.filter(x => x.hay);
   if (!con.length) return { meses, sin: true };
@@ -904,12 +906,13 @@ function propuestaRC(material, desde, dias) {
 }
 let PROP_RC = null;
 function renderPropuestaRC() {
-  const mat = $('rcMaterial').value, dias = Math.round(+$('rcDias').value), el = $('rcProp');
+  const mat = $('rcMaterial').value, dias = Math.round(+$('rcDias').value), nMeses = Math.round(+$('rcMeses').value), el = $('rcProp');
   PROP_RC = null;
   if (!mat) { el.textContent = 'Elige el material para ver la propuesta según su previsión.'; return; }
   if (materialMTO(S, mat)) { el.textContent = 'Material MTO: no admite reserva de cliente.'; return; }
   if (!(dias >= 1)) { el.textContent = 'Indica los días a cubrir para calcular la propuesta.'; return; }
-  const pr = propuestaRC(mat, $('rcDesde').value, dias), rango = `${txtMes(pr.meses[0])} – ${txtMes(pr.meses[2])}`;
+  if (!(nMeses >= 1 && nMeses <= 12)) { el.textContent = 'Indica entre 1 y 12 meses de previsión para calcular la propuesta.'; return; }
+  const pr = propuestaRC(mat, $('rcDesde').value, dias, nMeses), rango = nMeses === 1 ? txtMes(pr.meses[0]) : `${txtMes(pr.meses[0])} – ${txtMes(pr.meses[nMeses - 1])}`;
   if (pr.sin) { el.innerHTML = `Sin previsión de ${esc(mat)} para ${rango}: indica la cantidad a mano.`; return; }
   PROP_RC = pr;
   const pal = txtPalets(pr.uds, mat);
@@ -929,6 +932,8 @@ function validarRC() {
   else if ($('rcUds').value !== '' && (!(u > 0) || !Number.isInteger(u))) err = 'La cantidad debe ser un número entero de uds mayor que 0.';
   const dias = $('rcDias').value;
   if (!err && dias !== '' && !(Math.round(+dias) >= 1 && Math.round(+dias) <= 365)) err = 'Los días a cubrir deben estar entre 1 y 365.';
+  const nm = $('rcMeses').value;
+  if (!err && nm !== '' && !(Math.round(+nm) >= 1 && Math.round(+nm) <= 12)) err = 'Los meses de previsión deben estar entre 1 y 12.';
   $('rcError').textContent = err;
   renderPropuestaRC();
   if (mat) {
@@ -946,6 +951,7 @@ function renderRC(A) {
   if (!$('rcDesde').value) $('rcDesde').value = hoyISO();
   if (!$('rcHasta').value) $('rcHasta').value = hoyISO(30);
   if ($('rcDias').value === '') $('rcDias').value = DIAS_CUBRIR_DEFECTO;
+  if ($('rcMeses').value === '') $('rcMeses').value = MESES_PREVISION_DEFECTO;
   qtyMaterial('rc', $('rcMaterial').value);
   const uds = (u, m) => `${fmt(u)}${txtPalets(u, m) ? `<br><small class="muted">${txtPalets(u, m)}</small>` : ''}`;
   $('tbRC').innerHTML = A.rcs.length ? A.rcs.map(({ rc, vigente, activa, reservado, expedido, enPedidos, asignado }) => {
@@ -953,7 +959,7 @@ function renderRC(A) {
       : !activa ? '<span class="badge info">Material MTO: no reserva</span>'
       : asignado >= reservado ? '<span class="badge ok">Con stock</span>' : `<span class="badge warn">Faltan ${fmt(reservado - asignado)}</span>`;
     const abierta = ABIERTA_EXP === rc.id, seg = vigente && activa;
-    const origen = rc.diasCubrir ? `<br><small class="muted">${rc.diasCubrir} días${rc.origenCantidad === 'PROPUESTA' ? ' · propuesta' : ' · a mano'}</small>` : '';
+    const origen = rc.diasCubrir ? `<br><small class="muted">${rc.diasCubrir} días${rc.mesesPrevision ? ` · prev. ${rc.mesesPrevision} mes${rc.mesesPrevision === 1 ? '' : 'es'}` : ''}${rc.origenCantidad === 'PROPUESTA' ? ' · propuesta' : ' · a mano'}</small>` : '';
     let h = `<tr><td><b>${esc(cliTxt(rc))}</b><br><small class="muted">${esc(rc.material)}</small></td><td>${fecha(rc.desde)}<br><small class="muted">a ${fecha(rc.hasta)}</small></td>` +
       `<td class="num">${uds(reservado, rc.material)}${origen}</td><td class="num">${seg ? uds(expedido, rc.material) : '—'}</td><td class="num">${seg ? uds(enPedidos, rc.material) : '—'}</td>` +
       `<td>${seg ? barra(asignado, reservado) : '<span class="muted">—</span>'}</td><td>${est}</td>` +
@@ -979,7 +985,7 @@ function guardarRC(e) {
   if ($('rcGuardar').disabled) return;
   const mat = $('rcMaterial').value;
   const rc = { id: nuevoId('RC'), codigoCliente: codigo($('rcCodigo').value), cliente: $('rcCliente').value.trim().toUpperCase(), material: mat, cantidad: Math.round(+$('rcUds').value),
-    desde: $('rcDesde').value, hasta: $('rcHasta').value, diasCubrir: Math.round(+$('rcDias').value) || null, propuesta: PROP_RC ? PROP_RC.uds : null,
+    desde: $('rcDesde').value, hasta: $('rcHasta').value, diasCubrir: Math.round(+$('rcDias').value) || null, mesesPrevision: Math.round(+$('rcMeses').value) || null, propuesta: PROP_RC ? PROP_RC.uds : null,
     origenCantidad: PROP_RC && PROP_RC.uds === Math.round(+$('rcUds').value) ? 'PROPUESTA' : 'MANUAL', creada: new Date().toISOString(), origen: 'COMERCIAL' };
   const pierden = lineasQuePierden(calcularReservas(S).reservas, simular(sim => sim.reservasCliente.push(rc)));
   if (!confirmarPerdidas(pierden, `La reserva para ${cliTxt(rc)}`)) return;
