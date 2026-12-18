@@ -196,7 +196,7 @@ c.push(P('En la tabla de reservas de cliente, la columna "En pedidos" indica tam
 
 c.push(H2('6.7. Decisiones de negocio sobre la regla P3'));
 c.push(tabla(['Punto', 'Efecto', 'Decisión'], [
-  ['A. Tamaño de lo que sube a P3', 'Una reserva pequeña sube a P3 todos los pedidos del cliente en el periodo, sean del tamaño que sean.', 'Se acepta: suben todos, enteros y sin límite de cantidad. Limitarlo dejaría pedidos del cliente sin stock en P4/P5 con material reservado para él en P3 (apartado 6.1). Comercial controla qué reservas se crean.'],
+  ['A. Tamaño de lo que sube a P3', 'Una reserva pequeña sube a P3 todos los pedidos del cliente en el periodo, sean del tamaño que sean.', 'Se acepta: suben todos, enteros y sin límite de cantidad. Limitarlo dejaría pedidos del cliente sin stock en P4/P5 con material reservado para él en P3 (apartado 6.1). Comercial controla qué reservas se crean. Queda como duda cómo acotarlo sin dejar material del cliente parado (apartado 18, punto 3).'],
   ['B. Stock bloqueado doble', 'El cliente tiene sus pedidos en P3 y, además, su stock de seguridad entero: con poco stock, los P4/P5 de otros clientes pueden quedarse sin nada.', 'Lo revisa comercial de forma manual; el algoritmo no lo corrige.'],
   ['C. Horizonte', 'Un pedido del cliente con entrega lejana podría pasar delante de pedidos P4 más cercanos de otros clientes.', 'Manda el periodo del stock de seguridad (inicio y fin): solo sube a P3 lo que tiene entrega entre esas fechas.'],
   ['D. Partes y pedido con fechas distintas', 'La parte de carga dentro del periodo sube y el resto del pedido, si su fecha cae fuera, no.', 'Es el comportamiento correcto: cada línea por su fecha.'],
@@ -378,6 +378,7 @@ c.push(P('No cambian el algoritmo hasta que se decidan. Los efectos de la regla 
 c.push(tabla(['Punto', 'Situación actual', 'Alternativa a valorar'], [
   ['1. Reservas dinámicas o congeladas', 'Cada ejecución recalcula todas las reservas automáticas: una línea puede perder su stock si entra algo más prioritario.', 'Que algunas reservas queden fijas una vez hechas (por ejemplo, una parte de carga ya preparada). Pendiente de confirmar con planta.'],
   ['2. Reparto cuando no hay stock para todos', 'Se completa cada línea por orden de prioridad y fecha antes de pasar a la siguiente.', 'Repartir en proporción entre las líneas o clientes del mismo nivel.'],
+  ['3. Reserva de cliente pequeña', 'Todos los pedidos no urgentes del cliente con entrega en el rango suben a P3, aunque el stock de seguridad sea pequeño (una reserva de 1 palet puede priorizar todos sus pedidos del periodo).', 'A: los pedidos del cliente consumen su stock de seguridad (suben a P3 hasta su cantidad y el stock de seguridad reserva solo lo que no cubren). B: cupo + rescate (suben a P3 hasta la cantidad del stock de seguridad, que se mantiene entero, y si un pedido del cliente se queda sin stock en P4/P5 lo toma de su stock de seguridad). En ambas se evita tener material del cliente parado mientras un pedido suyo está sin stock.'],
 ], [2.6, 3.7, 3.7]));
 
 // 19
