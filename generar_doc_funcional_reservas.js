@@ -71,7 +71,7 @@ c.push(tabla(['Versión', 'Cambios funcionales'], [
   ['V9', 'Desaparece el P3 de clientes y referencias prioritarias. El **P3 pasa a ser la reserva de cliente**: una cantidad reservada a un cliente para un periodo, aunque no tenga pedido. Los lotes se consumen por fecha de notificación (el más antiguo primero). Nueva pantalla comercial.'],
   ['V10', 'Solo se reparte stock MTS. Se elige el **lote que cubre entera la necesidad** (si hay varios, el más antiguo). Las líneas sin fecha van al final. Las cantidades no válidas cuentan como 0.'],
   ['V11 (15/12/2026)', 'MTO definido **a nivel de material** (maestro de materiales). Las partes de carga de un pedido urgente **heredan la urgencia**. El cliente se reconoce por su **código**. Las expediciones llegan solas a una **tabla de expediciones**, que descuenta de las reservas de cliente.'],
-  ['V12 (18/12/2026)', 'La reserva de cliente pasa a ser un **stock de seguridad**: reserva su cantidad entera y ni lo expedido ni los pedidos la descuentan (se muestran para el seguimiento). Los pedidos del cliente en el periodo **suben todos, enteros, a P3** (sin límite de cantidad). **Propuesta de cantidad** a partir de la previsión. Pantalla comercial **en pestañas**; KPI de partes de carga con **días vista configurables** y **Ver detalle**.'],
+  ['V12 (18/12/2026)', 'La reserva de cliente pasa a ser un **stock de seguridad**: reserva su cantidad entera **solo entre su fecha de inicio y fin**; ni lo expedido ni los pedidos la descuentan (se muestran para el seguimiento). Los pedidos del cliente en el periodo **suben todos, enteros, a P3** (sin límite de cantidad). **Propuesta de cantidad** a partir de la previsión. Pantalla comercial **en pestañas**; KPI de partes de carga con **días vista configurables** y **Ver detalle**.'],
 ], [2, 8]));
 c.push(new Paragraph({ children: [new PageBreak()] }));
 const POS_INDICE = c.length;
@@ -165,7 +165,8 @@ c.push(H2('6.2. Dónde se sitúa'));
 ].forEach(t => c.push(B(t)));
 c.push(H2('6.3. Periodo y vigencia'));
 [
-  'Bloquea stock desde el momento en que se crea hasta el día "hasta" incluido, aunque "desde" sea una fecha futura (punto pendiente de confirmar, ver apartado 18).',
+  '**Solo reserva stock entre su fecha de inicio (desde) y su fecha de fin (hasta), ambas incluidas.** Antes de la fecha de inicio no bloquea stock; el día de inicio pasa a pedir su cantidad entera (al ejecutar el algoritmo ese día, la pantalla avisa de que el reparto no está al día). En la tabla de la pantalla comercial aparece como "Empieza el dd/mm".',
+  'Sus pedidos y partes con entrega dentro del periodo suben a P3 aunque la reserva todavía no haya empezado (por ejemplo, un pedido de enero de una reserva de enero creada en diciembre ya es P3).',
   'El periodo desde - hasta decide qué pedidos y partes del cliente suben a P3 y qué expediciones salen en el seguimiento. **Solo cuenta el periodo, no el horizonte P4:** lo que tiene entrega dentro del periodo puede subir aunque esté fuera del horizonte, y lo que cae fuera del periodo no sube.',
   'Cada parte de carga y cada resto de pedido se mira por su propia fecha de entrega: la parte que cae dentro del periodo sube y el resto del mismo pedido, si cae fuera, no.',
   'Una reserva vencida (hasta anterior a hoy) ya no reserva nada ni sube pedidos a P3: desde el día siguiente a "hasta" su stock queda libre.',
@@ -320,6 +321,7 @@ c.push(tabla(['Estado', 'Condición', 'Interpretación'], [
   ['Tiene partes', 'Pedido con una o más partes de carga.', 'Se evalúan sus partes y, si aplica, su resto.'],
   ['Cubre / Insuficiente / Sin pendiente', 'Disponible del material frente a su pendiente.', 'Si el stock libre del material cubre lo que falta.'],
   ['Reserva de cliente: Vencida', 'Hasta anterior a hoy.', 'Ya no reserva nada.'],
+  ['Reserva de cliente: Empieza el dd/mm', 'Desde posterior a hoy.', 'Todavía no reserva stock; sus pedidos con entrega en el periodo ya son P3.'],
   ['Reserva de cliente: Material MTO', 'Reserva vigente de un material MTO.', 'No reserva nada.'],
   ['Reserva de cliente: Con stock / Faltan X', 'Stock asignado frente al stock de seguridad.', 'Si el stock de seguridad tiene stock detrás.'],
   ['Reparto al día / Pendiente de ejecutar', 'Si ejecutar ahora daría el mismo reparto que el guardado.', 'Avisa de que hay cambios sin aplicar (horizonte, pedidos, stock, etc.).'],
@@ -333,7 +335,7 @@ c.push(...N([
   'Para cada pedido con partes: una demanda por parte (urgente si lo es la parte o su pedido) y, si queda resto, una demanda PEDIDO por el resto.',
   'Para cada pedido sin partes: una demanda PEDIDO por la cantidad completa.',
   'Clasificar: urgente → P2; si no, por horizonte → P4/P5. Ordenar (apartado 10).',
-  'Para cada reserva de cliente vigente de material MTS: subir enteros a P3 todos los pedidos y partes no urgentes del cliente y material con entrega en el periodo (los urgentes siguen en P2) y añadir su stock de seguridad (cantidad entera) al final de P3. Calcular lo expedido y lo que hay en pedidos solo para el seguimiento.',
+  'Para cada reserva de cliente vigente de material MTS: subir enteros a P3 todos los pedidos y partes no urgentes del cliente y material con entrega en el periodo (los urgentes siguen en P2) y, si hoy ya ha llegado su fecha de inicio, añadir su stock de seguridad (cantidad entera) al final de P3. Calcular lo expedido y lo que hay en pedidos solo para el seguimiento.',
   'Volver a ordenar la lista.',
   'Recorrer las demandas: pendiente = cantidad − reservado del destino; elegir lotes usables del material (lote que cubre entero; si no, el más antiguo) y reservar hasta cubrir o agotar.',
   'Registrar cada reserva automática con prioridad, destino, lote, material, cantidad, fecha y regla.',
@@ -360,7 +362,7 @@ c.push(tabla(['Caso', 'Datos', 'Resultado esperado'], [
   ['Todos los del periodo', 'Reserva de 1.000; pedidos de 600, 600 y 600 con entrega en el periodo.', 'Los tres suben enteros a P3.'],
   ['Pedido y stock de seguridad', 'Reserva de 5.000 y pedido del cliente de 2.500 en el periodo; 6.000 en stock.', 'El pedido (P3) se sirve entero (2.500); el stock de seguridad recibe las 3.500 restantes.'],
   ['Fuera del periodo', 'Pedido del cliente con entrega posterior a "hasta".', 'No sube a P3: sigue en P4/P5.'],
-  ['Stock de seguridad sin pedidos', 'RC2 de 4.000 de un cliente sin pedidos; quedan 3.000 tras los urgentes.', 'RC2 recibe 3.000 (faltan 1.000); los P4/P5 del material se quedan sin stock.'],
+  ['Stock de seguridad que aún no ha empezado', 'RC2 de 4.000 de un cliente sin pedidos, de junio; hoy es 12/05.', 'RC2 no reserva nada: las 3.000 uds que quedan tras los urgentes van al resto de PV1 (P4). Desde el 01/06 pedirá sus 4.000.'],
   ['Propuesta por previsión', 'Previsión 12.000 / 15.000 / 18.000 uds en 3 meses; 15 días a cubrir.', '3 meses: 7.500 uds; 2 meses: 6.750; 1 mes: 6.000.'],
   ['KPI a N días', 'Días vista del KPI de partes de carga cambiados de 7 a 20.', 'El KPI y el detalle pasan a las partes con entrega en los próximos 20 días.'],
   ['Reserva vencida', 'RC3 con hasta anterior a hoy.', 'No reserva nada.'],
@@ -372,11 +374,10 @@ c.push(NOTA('Además se comprueban de forma automática miles de escenarios alea
 
 // 18
 c.push(H1('18. Puntos pendientes de confirmar'));
-c.push(P('No cambian el algoritmo hasta que se decidan. Los efectos de la regla P3 ya decididos están en el apartado 6.7.', { keepNext: true }));
+c.push(P('No cambian el algoritmo hasta que se decidan. Los efectos de la regla P3 ya decididos están en el apartado 6.7. El antiguo punto 10 (reserva con "desde" futuro) ya está decidido: solo reserva entre su fecha de inicio y fin (apartado 6.3).', { keepNext: true }));
 c.push(tabla(['Punto', 'Situación actual', 'Alternativa a valorar'], [
   ['1. Reservas dinámicas o congeladas', 'Cada ejecución recalcula todas las reservas automáticas: una línea puede perder su stock si entra algo más prioritario.', 'Que algunas reservas queden fijas una vez hechas (por ejemplo, una parte de carga ya preparada). Pendiente de confirmar con planta.'],
   ['2. Reparto cuando no hay stock para todos', 'Se completa cada línea por orden de prioridad y fecha antes de pasar a la siguiente.', 'Repartir en proporción entre las líneas o clientes del mismo nivel.'],
-  ['10. Reserva de cliente con "desde" futuro', 'Bloquea stock desde que se crea hasta "hasta", aunque sus pedidos solo suban a P3 si tienen entrega en el periodo.', 'Que solo bloquee stock a partir de su fecha "desde".'],
 ], [2.6, 3.7, 3.7]));
 
 // 19
@@ -386,6 +387,7 @@ c.push(H1('19. Reglas que no deben cambiarse sin validación'));
   'No permitir que una reserva de cliente (P3) pase por delante de un urgente (P2).',
   'No permitir que un P4/P5 quite stock a una reserva de cliente ni a los pedidos P3 de ese cliente.',
   'No dejar fuera de P3 pedidos no urgentes del cliente con entrega en el periodo, ni subir a P3 pedidos con entrega fuera de su periodo.',
+  'No reservar stock de seguridad antes de su fecha de inicio ni después de su fecha de fin.',
   'No partir nunca una parte de carga ni un pedido entre P3 y P4/P5.',
   'El stock de seguridad no se descuenta con expediciones ni pedidos.',
   'Las partes de un pedido urgente son siempre urgentes.',

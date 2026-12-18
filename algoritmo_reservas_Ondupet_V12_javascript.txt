@@ -9,8 +9,11 @@
 //
 // QUÉ CAMBIA RESPECTO A LA V11
 // --------------------------------------------------------------------------------------
-//   E. LA RESERVA DE CLIENTE (P3) ES UN STOCK DE SEGURIDAD. Mientras está vigente reserva
-//      su cantidad ENTERA (P3, después de los urgentes y antes de P4/P5). Lo ya expedido al
+//   E. LA RESERVA DE CLIENTE (P3) ES UN STOCK DE SEGURIDAD. Reserva su cantidad ENTERA
+//      (P3, después de los urgentes y antes de P4/P5) SOLO MIENTRAS HOY ESTÁ ENTRE SU FECHA
+//      DE INICIO (desde) Y FIN (hasta): antes de empezar no bloquea stock y, al acabar, lo
+//      libera. Sus pedidos y partes con entrega en el periodo sí suben a P3 aunque la
+//      reserva todavía no haya empezado. Lo ya expedido al
 //      cliente y sus pedidos y partes del periodo YA NO la descuentan: solo se calculan para
 //      el seguimiento (infoRC: reservado, expedido, enPedidos).
 //        · TODOS los pedidos y partes NO urgentes del cliente y material con entrega dentro
@@ -81,9 +84,8 @@
 //   2. Reparto cuando no hay stock para todos: hoy se sirve por orden de prioridad y
 //      fecha, completando cada línea antes de pasar a la siguiente. Alternativa: repartir
 //      de forma proporcional entre los clientes/líneas del mismo nivel.
-//   10. Reserva de cliente con fecha "desde" futura: hoy bloquea stock desde que se crea
-//      hasta "hasta" (una reserva para junio creada en mayo ya quita stock a los P4/P5 de
-//      mayo). Alternativa: que solo bloquee stock a partir de su fecha "desde".
+//   (El punto 10, reserva con "desde" futura, ya está decidido: solo reserva entre su
+//    fecha de inicio y fin; ver E.)
 //
 // ======================================================================================
 // HISTÓRICO: QUÉ CAMBIÓ EN LA V10 RESPECTO A LA V9  (donde contradiga a la V12, vale la V12)
@@ -123,7 +125,8 @@
 //          cliente, aunque ya lo tuvieran asignado (nunca se lo quita a manuales ni a
 //          urgentes). Si aun así no llega, se reserva lo que haya y el resto queda
 //          pendiente, sin error (en la pantalla comercial sale "Faltan X").
-//        · Bloquea stock desde el momento en que se crea hasta el día "hasta" incluido,
+//        · [V12: solo bloquea stock entre "desde" y "hasta".] En la V9-V11:
+//          bloquea stock desde el momento en que se crea hasta el día "hasta" incluido,
 //          aunque "desde" sea una fecha futura (una reserva para junio creada en mayo ya
 //          quita stock a los P4/P5 de mayo). El periodo desde - hasta solo decide qué
 //          pedidos y partes del cliente la descuentan (punto 3).
@@ -340,7 +343,8 @@ function ordenDemandas(a, b) {
 //     f1 (fecha principal), f2 (fecha secundaria), desc (documento), regla, rc (true si ha subido a P3) }
 // La lista devuelta lleva además 'infoRC': para cada reserva de cliente vigente de un material MTS, el seguimiento:
 //   { reservado (cantidad de la reserva), expedido (expediciones del periodo), enPedidos (pedidos y partes del periodo),
-//     aP2 (uds de esos pedidos y partes que son urgentes, P2), aP3 (uds que suben a P3) }.
+//     aP2 (uds de esos pedidos y partes que son urgentes, P2), aP3 (uds que suben a P3),
+//     iniciada (true si hoy ya ha llegado su fecha de inicio: solo entonces pide stock) }.
 //   expedido y enPedidos son solo informativos: no descuentan de la reserva.
 
 function construirDemandas(S, hoy = fechaHoy()) {
@@ -378,8 +382,8 @@ function construirDemandas(S, hoy = fechaHoy()) {
   });
   D.sort(ordenDemandas);
 
-  // 2. Reservas de cliente (P3) = stock de seguridad: cada reserva vigente de un material MTS pide su cantidad
-  //    entera. Las de materiales MTO se ignoran. Lo expedido al cliente y sus pedidos y partes con fecha dentro del
+  // 2. Reservas de cliente (P3) = stock de seguridad: cada reserva no vencida de un material MTS pide su cantidad
+  //    entera, pero solo si hoy ya ha llegado su fecha de inicio (desde). Las de materiales MTO se ignoran. Lo expedido al cliente y sus pedidos y partes con fecha dentro del
   //    periodo (mismo cliente y material) se calculan para el seguimiento: no descuentan. Esos pedidos y partes,
   //    si no son urgentes, suben TODOS, enteros, a P3 (sin límite de cantidad); los urgentes siguen en P2. Ninguna
   //    línea se parte. En P3 van antes que el stock de seguridad.
@@ -395,8 +399,9 @@ function construirDemandas(S, hoy = fechaHoy()) {
       if (d.prio <= 2) aP2 += d.cant;          // urgente: sigue en P2
       else { suben.add(d); aP3 += d.cant; }    // no urgente: sube entero a P3
     });
-    infoRC.set(rc.id, { reservado: uds(rc.cantidad), expedido, enPedidos, aP2, aP3 });
-    sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material,
+    const iniciada = !rc.desde || rc.desde <= hoy; // antes de su fecha de inicio no bloquea stock
+    infoRC.set(rc.id, { reservado: uds(rc.cantidad), expedido, enPedidos, aP2, aP3, iniciada });
+    if (iniciada) sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material,
       cliente: rc.cliente, codigoCliente: rc.codigoCliente, cant: uds(rc.cantidad), objetivo: uds(rc.cantidad), f1: rc.desde || '', f2: rc.hasta || '',
       desc: 'Reserva ' + [rc.codigoCliente, rc.cliente].filter(v => codigo(v)).join(' · '),
       regla: 'P3: reserva de cliente (stock de seguridad); después de urgentes y antes de P4/P5' });
@@ -494,9 +499,8 @@ if (typeof require !== 'undefined' && require.main === module) {
       // entrega en el periodo, no urgente; por fecha sería P5) sube entero a P3. ST3 solo tiene 3.000: PV4 se lleva
       // 1.000, PV3 las 2.000 restantes (le faltan 4.000) y el stock de seguridad de RC1 se queda sin stock.
       { id: 'RC1', codigoCliente: 'C002', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-002', cantidad: 4000, desde: '2026-05-01', hasta: '2026-05-31' },
-      // RC2: cliente sin pedidos. Empieza en junio, pero ya bloquea stock hoy (punto pendiente 10): pide sus 4.000 de
-      // ONDUPET-001; tras los urgentes solo quedan 3.000, así que le faltan 1.000, y el resto de PV1 (P4) y NC1 (P5)
-      // se quedan sin stock.
+      // RC2: cliente sin pedidos. Empieza en junio: hoy (12/05) todavía no bloquea stock, así que las 3.000 uds de
+      // ONDUPET-001 que quedan tras los urgentes van al resto de PV1 (P4). Desde el 01/06 pedirá sus 4.000.
       { id: 'RC2', codigoCliente: 'C009', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-001', cantidad: 4000, desde: '2026-06-01', hasta: '2026-06-30' },
       // RC3: vencida (hasta < hoy), ya no reserva nada.
       { id: 'RC3', codigoCliente: 'C009', cliente: 'CLIENTE NUEVO', material: 'ONDUPET-001', cantidad: 1000, desde: '2026-04-01', hasta: '2026-04-30' }
@@ -522,6 +526,7 @@ if (typeof require !== 'undefined' && require.main === module) {
   S.reservasCliente.forEach(rc => {
     const i = D.infoRC.get(rc.id);
     if (!i) return console.log(`  ${rc.id} ${rc.codigoCliente} · ${rc.cliente} · ${rc.material}: vencida (hasta ${rc.hasta}), no reserva nada`);
+    if (!i.iniciada) return console.log(`  ${rc.id} ${rc.codigoCliente} · ${rc.cliente} · ${rc.material}: empieza el ${rc.desde}, hoy no reserva stock · pedidos del periodo en P3: ${i.aP3}`);
     const conStock = reservadoDestino(R, 'CLIENTE', rc.id);
     console.log(`  ${rc.id} ${rc.codigoCliente} · ${rc.cliente} · ${rc.material}: stock de seguridad ${i.reservado}, con stock ${conStock}` +
       (conStock < i.reservado ? ` (faltan ${i.reservado - conStock})` : '') + ` · seguimiento: expedido ${i.expedido}, en pedidos ${i.enPedidos} (${i.aP2} en P2 y ${i.aP3} en P3)`);
