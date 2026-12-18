@@ -6,8 +6,10 @@
 <title>Ondupet — Carga de Capacidad</title>
 <style>
 :root{--primary:#0d1b2a;--secondary:#1b2838;--accent:#00b4d8;--accent2:#0077b6;--danger:#e63946;--warning:#f4a261;--success:#2a9d8f;--bg:#f0f2f5;--card:#fff;--text:#1a1a2e;--tl:#6c757d;--border:#dee2e6;--sbw:250px;--hh:56px;
-/* Series del desglose de tiempo (validadas para daltonismo) */
---s-pp:#0077b6;--s-pv:#45b1dc;--s-cp:#c2410c;--s-cv:#e8893b;--s-free:#e9ecef;}
+/* Desglose de tiempo (validado para daltonismo) */
+--s-pp:#0077b6;--s-pv:#45b1dc;--s-cp:#c2410c;--s-cv:#e8893b;--s-free:#e9ecef;
+/* Tendencia por familia */
+--f-termo:#0077b6;--f-extru:#c2410c;--f-global:#0d1b2a;}
 *{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--text);}
 .sb{position:fixed;left:0;top:0;width:var(--sbw);height:100vh;background:linear-gradient(180deg,var(--primary),var(--secondary));color:#fff;z-index:100;display:flex;flex-direction:column;}
@@ -30,20 +32,26 @@ body{font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--t
 .kc .kd{font-size:11px;font-weight:600;margin-top:4px;}
 .cd{background:var(--card);border-radius:10px;padding:22px;box-shadow:0 1px 6px rgba(0,0,0,.05);margin-bottom:20px;}
 .cd h3{font-size:15px;margin-bottom:6px;color:var(--primary);}
-.cd .sub{font-size:12px;color:var(--tl);margin-bottom:16px;line-height:1.5;}
+.cd h4{font-size:13px;margin-bottom:8px;color:var(--primary);}
+.cd .sub{font-size:12px;color:var(--tl);margin-bottom:14px;line-height:1.5;}
 .fl{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;}
 .fg{display:flex;flex-direction:column;gap:5px;}
 .fg>label{font-size:10px;color:var(--tl);text-transform:uppercase;letter-spacing:1px;font-weight:600;}
-.fg select{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff;}
+.fg select,.fg input{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff;}
 .tabs{display:flex;}
 .tab{padding:8px 16px;border:1px solid var(--border);cursor:pointer;font-size:11px;font-weight:600;background:#f8f9fa;text-transform:uppercase;letter-spacing:.5px;user-select:none;}
 .tab+.tab{border-left:none;}
 .tab:first-child{border-radius:8px 0 0 8px;}.tab:last-child{border-radius:0 8px 8px 0;}
 .tab.on{background:var(--accent);color:#fff;border-color:var(--accent);}
-.tab.dis{opacity:.45;cursor:not-allowed;}
+/* Selector de calendario */
+.calopt{display:flex;gap:18px;align-items:center;min-height:34px;flex-wrap:wrap;}
+.rad{display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--text);}
+.rad input[type=radio]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer;}
+.rad select{padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;}
+.calnote{font-size:12px;color:#035e73;background:#e0f7fc;border-left:3px solid var(--accent);padding:7px 12px;border-radius:5px;margin-top:14px;display:none;}
 .btn{padding:7px 16px;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;}
 .bp{background:var(--accent);color:#fff;}.bp:hover{background:var(--accent2);}
-.bg{background:#eee;color:var(--text);}
+.bg{background:#eee;color:var(--text);}.bg:hover{background:#e2e6ea;}
 table{width:100%;border-collapse:collapse;font-size:12px;}
 th{background:var(--primary);color:#fff;padding:9px 10px;text-align:left;font-weight:600;white-space:nowrap;}
 th.r,td.r{text-align:right;}th.c,td.c{text-align:center;}
@@ -53,14 +61,40 @@ tr.frow td{background:#fafbfc;font-size:11px;color:#495057;}
 tr.frow td:first-child{padding-left:30px;}
 tfoot td{font-weight:700;border-top:2px solid var(--primary);}
 .num{font-variant-numeric:tabular-nums;}
-/* Píldoras de estado (siempre con icono + texto) */
 .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;}
 .pill.ok{background:#e3f4f1;color:#1f6f66;}.pill.hi{background:#fdf0e4;color:#9a4f10;}.pill.ov{background:#fde8ea;color:#b4232f;}
-/* Barras de saturación por máquina */
 .leg{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--tl);margin-bottom:14px;}
 .leg span{display:inline-flex;align-items:center;gap:6px;}
 .sw{width:12px;height:12px;border-radius:3px;display:inline-block;}
 .sw.mk{width:2px;height:14px;border-radius:0;background:var(--primary);}
+.sw.ln{width:18px;height:3px;border-radius:2px;}
+.sw.dsh{width:18px;height:0;border-top:2px dashed var(--tl);border-radius:0;}
+/* Fila superior: tendencia + mapas de calor */
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;}
+@media(max-width:1250px){.top{grid-template-columns:1fr;}}
+.trend svg{width:100%;height:auto;display:block;overflow:visible;}
+.trend .gl{stroke:#e9ecef;stroke-width:1;}
+.trend .ax{fill:var(--tl);font-size:11px;}
+.trend .hv rect{fill:transparent;cursor:crosshair;}
+.trend .hv line{stroke:var(--tl);stroke-width:1;opacity:0;}
+.trend .hv:hover line{opacity:.6;}
+.hm{table-layout:fixed;}
+.hm th:first-child{width:130px;}
+.hm td{white-space:nowrap;text-align:center;font-weight:700;border:2px solid #fff;border-radius:4px;padding:8px 6px;}
+.hm td:first-child{text-align:left;background:#f8f9fa;color:var(--primary);font-weight:600;}
+.hm td.ok{background:#e3f4f1;color:#1f6f66;}.hm td.hi{background:#fdf0e4;color:#9a4f10;}.hm td.ov{background:#fde8ea;color:#b4232f;}
+.hm td.na{background:#f8f9fa;color:#adb5bd;font-weight:400;}
+.hm td[data-cell]{cursor:pointer;}.hm td[data-cell]:hover{outline:2px solid var(--accent);}
+.hm tr[data-fam]{cursor:pointer;}.hm tr[data-fam]:hover td:first-child{background:#e9f7fb;}
+.hm tr.sel td:first-child,.hm tr.sel:hover td:first-child{background:var(--accent);color:#fff;}
+.hmw{max-height:300px;overflow-y:auto;}
+.hm thead th{position:sticky;top:0;z-index:1;}
+/* Pestañas de familia */
+.ftabs{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:-6px 0 18px;}
+.ftab{padding:10px 18px;font-size:13px;font-weight:600;color:var(--tl);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;user-select:none;}
+.ftab:hover{color:var(--primary);}
+.ftab.on{color:var(--primary);border-bottom-color:var(--accent);}
+/* Barras de saturación por línea */
 .brow{display:grid;grid-template-columns:180px 1fr 200px;gap:14px;align-items:center;padding:7px 0;}
 .bn{font-weight:700;font-size:13px;color:var(--primary);}.bn small{display:block;font-weight:400;font-size:11px;color:var(--tl);}
 .bt{position:relative;height:26px;background:var(--s-free);border-radius:4px;cursor:pointer;}
@@ -72,37 +106,29 @@ tfoot td{font-weight:700;border-top:2px solid var(--primary);}
 .bv{font-size:13px;display:flex;gap:8px;align-items:center;}
 .bv b{font-size:15px;min-width:48px;text-align:right;}
 .bv small{color:var(--tl);font-size:11px;}
-.axis{display:grid;grid-template-columns:180px 1fr 200px;gap:14px;font-size:10px;color:var(--tl);}
+.axis{display:grid;grid-template-columns:180px 1fr 200px;gap:14px;font-size:10px;color:var(--tl);margin-bottom:22px;}
 .axis div{position:relative;height:14px;}.axis span{position:absolute;transform:translateX(-50%);}
-/* Mapa de calor */
-.hm td{text-align:center;font-weight:700;cursor:pointer;border:2px solid #fff;border-radius:4px;}
-.hm td:first-child{text-align:left;cursor:default;background:#f8f9fa;color:var(--primary);}
-.hm td.ok{background:#e3f4f1;color:#1f6f66;}.hm td.hi{background:#fdf0e4;color:#9a4f10;}.hm td.ov{background:#fde8ea;color:#b4232f;}
-.hm td.na{background:#f8f9fa;color:#adb5bd;cursor:default;font-weight:400;}
-.hm td:not(:first-child):not(.na):hover{outline:2px solid var(--accent);}
-/* Simulador */
-.simbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
-.simon{background:#e0f7fc;border-left:3px solid var(--accent);color:#035e73;padding:9px 14px;border-radius:6px;font-size:12px;}
-.simtbl td{white-space:nowrap;}.simtbl select{padding:5px 7px;border:1px solid var(--border);border-radius:5px;font-size:12px;}
-.simtbl select.chg{border-color:var(--accent);background:#e0f7fc;font-weight:600;}
-.dl{font-weight:700;}.dl.up{color:#b4232f;}.dl.dn{color:#1f6f66;}
-.cg{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
-@media(max-width:1200px){.cg{grid-template-columns:1fr;}}
-/* Modal */
+/* Modales */
 .mo{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center;}
 .mo.sh{display:flex;}
 .ml{background:#fff;border-radius:14px;padding:28px;width:900px;max-width:94vw;max-height:88vh;overflow-y:auto;position:relative;}
+.ml.wide{width:1100px;}
 .ml h3{color:var(--primary);margin-bottom:4px;}
+.ml .ap{display:flex;gap:6px;}
 .cm{position:absolute;top:14px;right:14px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--tl);}
 .mg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0;}
 .mg div{background:#f8f9fa;border-radius:8px;padding:10px 12px;font-size:11px;color:var(--tl);}
 .mg b{display:block;font-size:17px;color:var(--primary);margin-top:2px;}
 .ml h4{font-size:13px;color:var(--primary);margin:18px 0 8px;}
+.pcg td,.pcg th{padding:6px 8px;}
+.pcg select{width:100%;min-width:58px;padding:5px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;}
+.pcg select.chg{border-color:var(--accent);background:#e0f7fc;font-weight:700;}
+.br2{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
 .chg-tag{display:inline-block;background:#fbe7dc;color:#9a3412;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;}
 .note{font-size:11px;color:var(--tl);background:#f8f9fa;border-left:3px solid var(--border);padding:8px 12px;border-radius:5px;margin-top:10px;line-height:1.5;}
-/* Tooltip */
 #tip{position:fixed;pointer-events:none;background:var(--primary);color:#fff;font-size:12px;line-height:1.5;padding:9px 12px;border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:300;display:none;max-width:300px;}
 #tip b{color:var(--accent);}
+#tip i.sw{vertical-align:-1px;margin-right:4px;}
 </style>
 </head>
 <body>
@@ -123,62 +149,75 @@ tfoot td{font-weight:700;border-top:2px solid var(--primary);}
       <div class="fl">
         <div class="fg"><label>Tipo de carga</label>
           <div class="tabs" id="tMode"><div class="tab on" data-v="plan">Solo planificado</div><div class="tab" data-v="all">Planificado + previsiones</div></div></div>
-        <div class="fg"><label>Calendario</label>
-          <div class="tabs" id="tCal"><div class="tab on" data-v="real">Real</div><div class="tab" data-v="sim">Simulado</div></div></div>
-        <div class="fg"><label>Línea</label>
-          <select id="fLin"><option value="">Todas</option><option>Termoformado</option><option>Extrusión</option></select></div>
         <div class="fg"><label>Desde</label><select id="fDe"></select></div>
         <div class="fg"><label>Hasta</label><select id="fHa"></select></div>
+        <div class="fg"><label>Calendario de turnos</label>
+          <div class="calopt" id="calOpt">
+            <label class="rad"><input type="radio" name="cal" value="turnos"> Nº turnos <select id="fNT"></select></label>
+            <label class="rad"><input type="radio" name="cal" value="actual" checked> Calendario actual</label>
+            <label class="rad"><input type="radio" name="cal" value="pers"> Calendario <button class="btn bg" id="btnPers" type="button">Personalizado</button></label>
+          </div></div>
       </div>
+      <div class="calnote" id="calNote"></div>
     </div>
-
-    <div id="simBanner" class="simon" style="display:none;margin:-6px 0 18px"></div>
 
     <!-- KPIs -->
     <div class="kg" id="kpis"></div>
 
-    <!-- SATURACIÓN POR MÁQUINA -->
+    <!-- TENDENCIA + MAPAS DE CALOR -->
+    <div class="top">
+      <div class="cd trend">
+        <h3>📈 Tendencia global de carga</h3>
+        <p class="sub">Saturación mensual por familia y de toda la planta. Pasa el ratón por un mes para ver los valores.</p>
+        <div id="trend"></div>
+        <div class="leg" id="trendLeg" style="justify-content:center;margin:10px 0 0"></div>
+      </div>
+      <div class="cd">
+        <h4>🌡️ Mapa de calor – Capacidad por familia</h4>
+        <table class="hm" id="hmFam"></table>
+        <h4 style="margin-top:18px" id="hmLinT"></h4>
+        <div class="hmw"><table class="hm" id="hmLin"></table></div>
+        <div class="leg" style="margin:12px 0 0;font-size:11px"><span class="pill ok">✓ &lt;85%</span><span class="pill hi">▲ 85–100%</span><span class="pill ov">⛔ &gt;100%</span><span>Clic en una familia para ver sus líneas · clic en una celda de línea para ver el detalle del mes</span></div>
+      </div>
+    </div>
+
+    <!-- DETALLE POR FAMILIA -->
     <div class="cd">
-      <h3>📊 Saturación por máquina</h3>
+      <div class="ftabs" id="fTabs"><div class="ftab on" data-f="Termoformado">Termoformado</div><div class="ftab" data-f="Extrusión">Extrusión</div></div>
+      <h3 id="satT"></h3>
       <p class="sub" id="satSub"></p>
       <div class="leg" id="leg"></div>
       <div id="bars"></div>
-    </div>
-
-    <div class="cg">
-      <!-- MAPA DE CALOR -->
-      <div class="cd">
-        <h3>🌡️ Saturación por máquina y mes</h3>
-        <p class="sub">Clic en una celda para ver el detalle: órdenes en secuencia, previsiones y cambios.</p>
-        <div style="overflow-x:auto"><table class="hm" id="hm"></table></div>
-        <div class="leg" style="margin:12px 0 0"><span><span class="pill ok">✓ &lt;85%</span></span><span><span class="pill hi">▲ 85–100%</span></span><span><span class="pill ov">⛔ &gt;100%</span></span></div>
-      </div>
-
-      <!-- SIMULADOR DE TURNOS -->
-      <div class="cd">
-        <h3>🧪 Simulador de turnos</h3>
-        <p class="sub">Prueba otros turnos por máquina y mira cómo cambia la saturación. <b>No modifica el calendario de producción</b>: festivos y paradas se mantienen y la simulación se pierde al recargar.</p>
-        <div class="simbar">
-          <div class="fl" style="gap:8px;align-items:center"><span style="font-size:12px;color:var(--tl)">Aplicar a todas:</span><select id="simAll"></select><button class="btn bp" id="simAllBtn">Aplicar</button></div>
-          <button class="btn bg" id="simReset">↺ Restablecer</button>
-        </div>
-        <div style="overflow-x:auto"><table class="simtbl" id="simTbl"></table></div>
-      </div>
-    </div>
-
-    <!-- DETALLE -->
-    <div class="cd">
-      <h3>📋 Detalle de tiempo por máquina</h3>
-      <p class="sub">Horas del periodo seleccionado. Clic en una máquina para desglosar por familia.</p>
+      <h3>📋 Detalle de tiempo por línea</h3>
+      <p class="sub">Horas del periodo seleccionado. Clic en una línea para desglosar por formato (molde).</p>
       <div style="overflow-x:auto"><table id="det"></table></div>
-      <div class="note"><b>Cómo se calculan los cambios.</b> Planificado: un cambio cada vez que la familia de una orden es distinta de la anterior en la secuencia real de la máquina. Previsiones (secuenciación perfecta): cada familia prevista se produce en una sola campaña al mes, así que cuenta un cambio por familia, o ninguno si esa familia ya está en lo planificado de ese mes.</div>
+      <div class="note"><b>Cómo se calculan los cambios.</b> Planificado: un cambio cada vez que el formato (molde) de una orden es distinto del de la anterior en la secuencia real de la línea. Previsiones (secuenciación perfecta): cada formato previsto se produce en una sola campaña al mes, así que cuenta un cambio por formato, o ninguno si ese formato ya está en lo planificado de ese mes.</div>
     </div>
 
   </div>
 </div>
 
-<!-- MODAL DETALLE MÁQUINA × MES -->
+<!-- MODAL DETALLE LÍNEA × MES -->
 <div class="mo" id="mDet"><div class="ml"><button class="cm" id="mDetX">✕</button><div id="mDetB"></div></div></div>
+
+<!-- MODAL CALENDARIO PERSONALIZADO -->
+<div class="mo" id="mCal"><div class="ml wide"><button class="cm" id="mCalX">✕</button>
+  <h3>Modificar calendario de turnos</h3>
+  <p style="font-size:12px;color:var(--tl);margin-bottom:14px">Turnos por línea y mes para calcular la carga. <b>No modifica el calendario de producción.</b> Festivos y paradas se mantienen.</p>
+  <div class="fl" style="gap:16px;margin-bottom:14px">
+    <div class="fg"><label>Familia</label><select id="pcTipo"><option value="">Todas</option><option>Termoformado</option><option>Extrusión</option></select></div>
+    <div class="fg"><label>Año</label><select id="pcAnio"><option>2027</option></select></div>
+    <div class="fg" style="flex:1;min-width:220px"><label>Filtrar líneas</label><input id="pcFil" type="text" placeholder="Ej: T1, E2…"></div>
+  </div>
+  <div class="fl" style="gap:28px;margin-bottom:16px">
+    <div class="fg"><label>Aplicar a todo</label><div class="ap"><select id="pcAllT"></select><button class="btn bp" id="pcAll" type="button">Aplicar</button></div></div>
+    <div class="fg"><label>Aplicar a mes</label><div class="ap"><select id="pcMes"></select><select id="pcMesT"></select><button class="btn bp" id="pcMesB" type="button">Aplicar</button></div></div>
+    <div class="fg"><label>Aplicar a línea</label><div class="ap"><select id="pcMaq"></select><select id="pcMaqT"></select><button class="btn bp" id="pcMaqB" type="button">Aplicar</button></div></div>
+  </div>
+  <div style="overflow-x:auto"><table class="pcg" id="pcGrid"></table></div>
+  <div class="leg" style="margin:10px 0 0;font-size:11px">1 = 8h L-V · 2 = 16h L-V · 3 = 24h L-V · 4 = 24h L-S · 5 = 24h L-D <span><i class="sw" style="background:#e0f7fc;border:1px solid var(--accent)"></i>distinto del calendario de producción</span></div>
+  <div class="br2"><button class="btn bg" id="pcReset" type="button">Restablecer</button><button class="btn bp" id="pcSave" type="button">Guardar cambios</button></div>
+</div></div>
 <div id="tip"></div>
 
 <script>
@@ -187,7 +226,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--primary);}
    ===================================================================== */
 const MESES=['2027-01','2027-02','2027-03','2027-04','2027-05','2027-06'];
 const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const MNc=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MNc=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const FAMILIAS=['Termoformado','Extrusión'];
 
 // Patrones de turnos: horas/día y días de la semana que trabaja
 const TURNOS={
@@ -197,12 +237,15 @@ const TURNOS={
   '4T':{h:24,dias:6,lbl:'4T · 24h L-S'},
   '5T':{h:24,dias:7,lbl:'5T · 24h L-D'}
 };
+// Líneas de producción, con su familia y su turno habitual
 const MAQ=[
   {id:'T1',tipo:'Termoformado',turno:'3T'},{id:'T2',tipo:'Termoformado',turno:'3T'},
   {id:'T3',tipo:'Termoformado',turno:'3T'},{id:'T4',tipo:'Termoformado',turno:'2T'},
   {id:'T5',tipo:'Termoformado',turno:'3T'},{id:'T6',tipo:'Termoformado',turno:'2T'},
   {id:'E1',tipo:'Extrusión',turno:'3T'},{id:'E2',tipo:'Extrusión',turno:'2T'}
 ];
+// Calendario de producción activo: turno habitual con excepciones por mes
+const CAL_PROD_EXC={T3:{'2027-06':'2T'},T4:{'2027-03':'3T','2027-04':'3T'},T6:{'2027-01':'1T'},E2:{'2027-05':'3T','2027-06':'3T'}};
 const FESTIVOS=['2027-01-01','2027-01-06','2027-03-26','2027-05-01'];
 const PARADAS=[ // paradas del calendario de producción (horas que se pierden ese día)
   {maq:'T2',fecha:'2027-02-15',h:16,motivo:'Mantenimiento preventivo'},
@@ -211,8 +254,8 @@ const PARADAS=[ // paradas del calendario de producción (horas que se pierden e
   {maq:'E1',fecha:'2027-01-20',h:8,motivo:'Limpieza de husillo'},
   {maq:'T1',fecha:'2027-04-14',h:24,motivo:'Mantenimiento anual'}
 ];
-// Familias (molde / formato): máquina y tiempo de cambio (h)
-const FAM=[
+// Formatos (molde): línea y tiempo de cambio (h)
+const FMT=[
   {id:'F01',nm:'Bandeja T200',maq:'T1',tc:4},{id:'F02',nm:'Bandeja T400',maq:'T1',tc:4},{id:'F05',nm:'Tapa C100/C200',maq:'T1',tc:3},
   {id:'F07',nm:'Envase P300/P400',maq:'T2',tc:5},{id:'F09',nm:'Tarrina R150/R300',maq:'T2',tc:4},{id:'F14',nm:'Tapa D120',maq:'T2',tc:3},
   {id:'F03',nm:'Tarrina R250',maq:'T3',tc:4},{id:'F10',nm:'Bandeja T300',maq:'T3',tc:4},
@@ -222,7 +265,7 @@ const FAM=[
   {id:'X01',nm:'Lámina PET transparente',maq:'E1',tc:2},{id:'X02',nm:'Lámina PET negra',maq:'E1',tc:2},
   {id:'X03',nm:'Lámina PP blanca',maq:'E2',tc:1.5},{id:'X04',nm:'Lámina PP color',maq:'E2',tc:1.5}
 ];
-// Materiales: familia, velocidad nominal (uds/h o kg/h) y OEE
+// Materiales: formato, velocidad nominal (uds/h o kg/h) y OEE
 const MAT=[
   ['BAN-T200','Bandeja T200 PET transparente','F01',390000,.85,'uds'],['BAN-T210','Bandeja T200 PET negro','F01',380000,.85,'uds'],
   ['BAN-T400','Bandeja T400 PET transparente','F02',312000,.85,'uds'],
@@ -237,14 +280,16 @@ const MAT=[
   ['LAM-PT08','Lámina PET transp. 0,8 mm','X01',1450,.90,'kg'],['LAM-PT10','Lámina PET transp. 1,0 mm','X01',1500,.90,'kg'],
   ['LAM-PN08','Lámina PET negra 0,8 mm','X02',1400,.88,'kg'],
   ['LAM-PB06','Lámina PP blanca 0,6 mm','X03',1100,.90,'kg'],['LAM-PC06','Lámina PP color 0,6 mm','X04',1050,.87,'kg']
-].map(r=>({id:r[0],nm:r[1],fam:r[2],vel:r[3],oee:r[4],ud:r[5]}));
-const famById=Object.fromEntries(FAM.map(f=>[f.id,f]));
+].map(r=>({id:r[0],nm:r[1],fmt:r[2],vel:r[3],oee:r[4],ud:r[5]}));
+const fmtById=Object.fromEntries(FMT.map(f=>[f.id,f]));
 const matById=Object.fromEntries(MAT.map(m=>[m.id,m]));
+const maqById=Object.fromEntries(MAQ.map(m=>[m.id,m]));
 
 /* ---------- calendario ---------- */
 function ymParts(ym){const [y,m]=ym.split('-').map(Number);return {y,m};}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-// Capacidad de una máquina en un mes con un patrón de turnos (festivos y paradas incluidos)
+function turnoProd(maqId,ym){const e=CAL_PROD_EXC[maqId];return (e&&e[ym])||maqById[maqId].turno;}
+// Capacidad de una línea en un mes con un patrón de turnos (festivos y paradas incluidos)
 function capMes(maq,ym,turno){
   const t=TURNOS[turno],{y,m}=ymParts(ym);let dias=0,fest=0,h=0,par=0;
   for(let d=new Date(y,m-1,1);d.getMonth()===m-1;d.setDate(d.getDate()+1)){
@@ -260,7 +305,7 @@ function horasProd(matId,qty){const m=matById[matId];return qty/(m.vel*m.oee);}
 
 /* ---------- generación determinista de órdenes y previsiones ---------- */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-// Carga objetivo (fracción de la capacidad real) por mes: [planificado], [previsiones]
+// Carga objetivo (fracción de la capacidad habitual) por mes: [planificado], [previsiones]
 const PERFIL={
   T1:[[.80,.66,.42,.18,.05,0],[.04,.16,.40,.66,.78,.80]],
   T2:[[.88,.82,.58,.28,.06,0],[.10,.26,.58,.90,1.04,.98]],
@@ -275,26 +320,26 @@ const OFS=[],PREV=[];
 (function genera(){
   const r=rng(2027);let nOf=91001;
   MAQ.forEach(mq=>{
-    const fams=FAM.filter(f=>f.maq===mq.id);
+    const fmts=FMT.filter(f=>f.maq===mq.id);
     MESES.forEach((ym,i)=>{
       const cap=capMes(mq.id,ym,mq.turno).h;
-      // Órdenes planificadas: secuencia con familias que se repiten (provoca cambios reales)
-      let hP=PERFIL[mq.id][0][i]*cap;
+      // Órdenes planificadas: secuencia con formatos que se repiten (provoca cambios reales)
+      const hP=PERFIL[mq.id][0][i]*cap;
       if(hP>0){
         const n=3+Math.floor(r()*4),w=[];for(let k=0;k<n;k++)w.push(.6+r());const sw=w.reduce((a,b)=>a+b,0);
         let acc=0;const {y,m}=ymParts(ym);const dm=new Date(y,m,0).getDate();
         for(let k=0;k<n;k++){
-          const f=fams[Math.floor(r()*fams.length)],mats=MAT.filter(x=>x.fam===f.id),mt=mats[Math.floor(r()*mats.length)];
+          const f=fmts[Math.floor(r()*fmts.length)],mats=MAT.filter(x=>x.fmt===f.id),mt=mats[Math.floor(r()*mats.length)];
           const hh=hP*w[k]/sw;const qty=Math.max(1000,Math.round(hh*mt.vel*mt.oee/1000)*1000);
           const day=1+Math.floor(acc/hP*(dm-1));acc+=hh;
           OFS.push({of:'OF-'+(nOf++),maq:mq.id,mat:mt.id,qty,fIni:ym+'-'+String(day).padStart(2,'0'),ym});
         }
       }
-      // Previsiones: una o varias familias por mes
-      let hV=PERFIL[mq.id][1][i]*cap;
+      // Previsiones: uno o varios formatos por mes
+      const hV=PERFIL[mq.id][1][i]*cap;
       if(hV>0){
-        const nf=Math.min(fams.length,1+Math.floor(r()*fams.length));const pick=fams.slice().sort(()=>r()-.5).slice(0,nf);
-        pick.forEach(f=>{const mats=MAT.filter(x=>x.fam===f.id);mats.forEach(mt=>{
+        const nf=Math.min(fmts.length,1+Math.floor(r()*fmts.length));const pick=fmts.slice().sort(()=>r()-.5).slice(0,nf);
+        pick.forEach(f=>{const mats=MAT.filter(x=>x.fmt===f.id);mats.forEach(mt=>{
           const hh=hV/nf/mats.length;const qty=Math.round(hh*mt.vel*mt.oee/1000)*1000;
           if(qty>0)PREV.push({maq:mq.id,mat:mt.id,qty,ym});});});
       }
@@ -302,58 +347,71 @@ const OFS=[],PREV=[];
   });
   OFS.sort((a,b)=>a.maq.localeCompare(b.maq)||a.fIni.localeCompare(b.fIni)||a.of.localeCompare(b.of));
 })();
-
-/* ---------- cambios ---------- */
-// Planificado: secuencia real; cambio si la familia difiere de la orden anterior en la máquina
+// Cambios en lo planificado: secuencia real; cambio si el formato difiere de la orden anterior en la línea
 (function cambiosPlan(){
-  let prev={};
-  OFS.forEach(o=>{const fam=matById[o.mat].fam;o.fam=fam;o.hProd=horasProd(o.mat,o.qty);
-    o.hChg=(prev[o.maq]&&prev[o.maq]!==fam)?famById[fam].tc:0;prev[o.maq]=fam;});
+  const prev={};
+  OFS.forEach(o=>{const fmt=matById[o.mat].fmt;o.fmt=fmt;o.hProd=horasProd(o.mat,o.qty);
+    o.hChg=(prev[o.maq]&&prev[o.maq]!==fmt)?fmtById[fmt].tc:0;prev[o.maq]=fmt;});
 })();
-PREV.forEach(p=>{p.fam=matById[p.mat].fam;p.hProd=horasProd(p.mat,p.qty);});
+PREV.forEach(p=>{p.fmt=matById[p.mat].fmt;p.hProd=horasProd(p.mat,p.qty);});
 
 /* =====================================================================
    ESTADO Y CÁLCULO
    ===================================================================== */
-const S={mode:'plan',cal:'real',lin:'',de:0,ha:MESES.length-1,sim:{},open:{}};
-function turnoDe(maqId,cal){const m=MAQ.find(x=>x.id===maqId);return cal==='sim'&&S.sim[maqId]?S.sim[maqId]:m.turno;}
-// Cálculo de una máquina en un mes
+// calMode: 'actual' (calendario de producción) · 'turnos' (todas las líneas a N turnos) · 'pers' (calendario personalizado)
+const S={mode:'plan',calMode:'actual',nT:3,pers:{},fam:'Termoformado',de:0,ha:MESES.length-1,open:{}};
+const vista=()=>S.calMode==='actual'?'real':'sel';
+function turnoDe(maqId,ym,cal){
+  if(cal!=='sel'||S.calMode==='actual')return turnoProd(maqId,ym);
+  if(S.calMode==='turnos')return S.nT+'T';
+  return (S.pers[maqId]&&S.pers[maqId][ym])||turnoProd(maqId,ym);
+}
+const mesesSel=()=>MESES.slice(S.de,S.ha+1);
+// Etiqueta de turnos de una línea en el periodo (indica si varía por mes)
+function turnoLbl(maqId,cal){const c=[];mesesSel().forEach(ym=>{const t=turnoDe(maqId,ym,cal);if(!c.includes(t))c.push(t);});
+  return c.length===1?TURNOS[c[0]].lbl:c.map(t=>t[0]).join('/')+' turnos (varía por mes)';}
+function calNombre(){return S.calMode==='actual'?'actual':S.calMode==='turnos'?'a '+S.nT+' turno'+(S.nT>1?'s':'')+' ('+TURNOS[S.nT+'T'].lbl.split('· ')[1]+')':'personalizado';}
+const simActiva=()=>S.calMode!=='actual'&&MAQ.some(m=>MESES.some(ym=>turnoDe(m.id,ym,'sel')!==turnoProd(m.id,ym)));
+
+// Cálculo de una línea en un mes
 function celda(maqId,ym,mode,cal){
-  const tur=turnoDe(maqId,cal),cap=capMes(maqId,ym,tur);
+  const tur=turnoDe(maqId,ym,cal),cap=capMes(maqId,ym,tur);
   const ofs=OFS.filter(o=>o.maq===maqId&&o.ym===ym);
-  const c={maq:maqId,ym,turno:tur,cap,ofs,prev:[],pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0,fam:{}};
-  const F=f=>c.fam[f]||(c.fam[f]={pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0});
-  ofs.forEach(o=>{c.pp+=o.hProd;F(o.fam).pp+=o.hProd;if(o.hChg){c.cpN++;c.cp+=o.hChg;F(o.fam).cpN++;F(o.fam).cp+=o.hChg;}});
+  const c={maq:maqId,ym,turno:tur,cap,ofs,prev:[],prevFmt:[],pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0,fmt:{}};
+  const F=f=>c.fmt[f]||(c.fmt[f]={pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0});
+  ofs.forEach(o=>{c.pp+=o.hProd;F(o.fmt).pp+=o.hProd;if(o.hChg){c.cpN++;c.cp+=o.hChg;F(o.fmt).cpN++;F(o.fmt).cp+=o.hChg;}});
   if(mode==='all'){
-    const planFams=new Set(ofs.map(o=>o.fam));
+    const planFmt=new Set(ofs.map(o=>o.fmt));
     c.prev=PREV.filter(p=>p.maq===maqId&&p.ym===ym);
-    const byFam={};c.prev.forEach(p=>{(byFam[p.fam]=byFam[p.fam]||[]).push(p);c.pv+=p.hProd;F(p.fam).pv+=p.hProd;});
-    c.prevFam=Object.keys(byFam).map(f=>{const chg=planFams.has(f)?0:famById[f].tc;if(chg){c.cvN++;c.cv+=chg;F(f).cvN++;F(f).cv+=chg;}
-      return{fam:f,items:byFam[f],h:byFam[f].reduce((a,p)=>a+p.hProd,0),chg,enPlan:planFams.has(f)};});
+    const by={};c.prev.forEach(p=>{(by[p.fmt]=by[p.fmt]||[]).push(p);c.pv+=p.hProd;F(p.fmt).pv+=p.hProd;});
+    c.prevFmt=Object.keys(by).map(f=>{const chg=planFmt.has(f)?0:fmtById[f].tc;if(chg){c.cvN++;c.cv+=chg;F(f).cvN++;F(f).cv+=chg;}
+      return{fmt:f,items:by[f],h:by[f].reduce((a,p)=>a+p.hProd,0),chg};});
   }
   c.carga=c.pp+c.pv+c.cp+c.cv;c.sat=c.cap.h?c.carga/c.cap.h*100:0;return c;
 }
-// Suma de un rango de meses
+// Suma del periodo seleccionado para una línea
 function rango(maqId,mode,cal){
-  const t={maq:maqId,cap:0,pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0,carga:0,fam:{},meses:[]};
-  for(let i=S.de;i<=S.ha;i++){const c=celda(maqId,MESES[i],mode,cal);t.meses.push(c);t.cap+=c.cap.h;
+  const t={maq:maqId,cap:0,pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0,carga:0,fmt:{}};
+  mesesSel().forEach(ym=>{const c=celda(maqId,ym,mode,cal);t.cap+=c.cap.h;
     ['pp','pv','cpN','cp','cvN','cv','carga'].forEach(k=>t[k]+=c[k]);
-    Object.entries(c.fam).forEach(([f,v])=>{const d=t.fam[f]||(t.fam[f]={pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0});Object.keys(v).forEach(k=>d[k]+=v[k]);});}
+    Object.entries(c.fmt).forEach(([f,v])=>{const d=t.fmt[f]||(t.fmt[f]={pp:0,pv:0,cpN:0,cp:0,cvN:0,cv:0});Object.keys(v).forEach(k=>d[k]+=v[k]);});});
   t.sat=t.cap?t.carga/t.cap*100:0;return t;
 }
-const maqVis=()=>MAQ.filter(m=>!S.lin||m.tipo===S.lin);
-const simActiva=()=>Object.keys(S.sim).some(k=>S.sim[k]&&S.sim[k]!==MAQ.find(m=>m.id===k).turno);
+// Saturación de un grupo de líneas en un mes (carga total / capacidad total)
+function satGrupo(maqs,ym,cal){let cap=0,car=0;maqs.forEach(m=>{const c=celda(m.id,ym,S.mode,cal);cap+=c.cap.h;car+=c.carga;});return{cap,car,sat:cap?car/cap*100:0};}
+const lineasDe=f=>MAQ.filter(m=>!f||m.tipo===f);
 
 /* ---------- formato ---------- */
 const nf0=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('es-ES',{maximumFractionDigits:1,minimumFractionDigits:1});
-const h0=v=>nf0.format(v)+' h',h1=v=>nf1.format(v)+' h',pc=v=>nf0.format(v)+'%';
+const h0=v=>nf0.format(v)+' h',h1=v=>nf1.format(v)+' h',pc=v=>nf0.format(v)+'%',pc1=v=>nf1.format(v)+'%';
 function est(s){s=Math.round(s);return s>100?{c:'ov',i:'⛔',t:'Sobrecarga'}:s>=85?{c:'hi',i:'▲',t:'Alta'}:{c:'ok',i:'✓',t:'OK'};}
 const pill=s=>{const e=est(s);return '<span class="pill '+e.c+'">'+e.i+' '+e.t+'</span>';};
 const mesLbl=ym=>{const {y,m}=ymParts(ym);return MN[m-1]+' '+y;};
-const mesC=ym=>{const {y,m}=ymParts(ym);return MNc[m-1]+' '+String(y).slice(2);};
+const mesC=ym=>{const {y,m}=ymParts(ym);return MNc[m-1]+'-'+String(y).slice(2);};
 const fD=s=>s.split('-').reverse().join('/');
 const SER=[['pp','Producción planificada','--s-pp'],['pv','Producción previsiones','--s-pv'],['cp','Cambios planificado','--s-cp'],['cv','Cambios previsiones','--s-cv']];
 const serVis=()=>S.mode==='all'?SER:SER.filter(s=>s[0]==='pp'||s[0]==='cp');
+const tipAttr=h=>' data-tip="'+encodeURIComponent(h)+'"';
 
 /* =====================================================================
    RENDER
@@ -361,34 +419,93 @@ const serVis=()=>S.mode==='all'?SER:SER.filter(s=>s[0]==='pp'||s[0]==='cp');
 function render(){
   const per=mesLbl(MESES[S.de])+' — '+mesLbl(MESES[S.ha]);
   document.getElementById('hdPer').textContent='📅 '+per;
-  const rows=maqVis().map(m=>({m,r:rango(m.id,S.mode,S.cal),real:rango(m.id,S.mode,'real')}));
-  renderBanner(rows);renderKpis(rows);renderBars(rows,per);renderHeat();renderSim();renderDet(rows);
+  renderCalNote();renderKpis();renderTrend();renderHeatFam();renderHeatLin();
+  [...document.querySelectorAll('#fTabs .ftab')].forEach(t=>t.classList.toggle('on',t.dataset.f===S.fam));
+  const rows=lineasDe(S.fam).map(m=>({m,r:rango(m.id,S.mode,vista()),real:rango(m.id,S.mode,'real')}));
+  renderBars(rows,per);renderDet(rows);
 }
-function renderBanner(rows){
-  const b=document.getElementById('simBanner');
-  if(!simActiva()){b.style.display='none';return;}
-  const ch=MAQ.filter(m=>S.sim[m.id]&&S.sim[m.id]!==m.turno).map(m=>m.id+': '+m.turno+' → '+S.sim[m.id]).join(' · ');
-  b.style.display='block';
-  b.innerHTML='🧪 <b>Simulación de turnos activa</b> ('+ch+'). '+(S.cal==='sim'?'Estás viendo la carga con los turnos simulados.':'Estás viendo el calendario real; pulsa <b>Calendario: Simulado</b> para ver el efecto.')+' El calendario de producción no cambia.';
+function renderCalNote(){
+  const n=document.getElementById('calNote');
+  if(S.calMode==='actual'){n.style.display='none';return;}
+  n.style.display='block';
+  n.innerHTML='🧪 Calculando con el calendario <b>'+calNombre()+'</b>. '+(simActiva()?'Las cifras marcadas «vs actual» comparan con el calendario de producción.':'Coincide con el calendario actual.')+' <b>El calendario de producción no cambia.</b>';
 }
-function renderKpis(rows){
+function renderKpis(){
+  const rows=MAQ.map(m=>({m,r:rango(m.id,S.mode,vista()),real:rango(m.id,S.mode,'real')}));
   const T=k=>rows.reduce((a,x)=>a+x.r[k],0),R=k=>rows.reduce((a,x)=>a+x.real[k],0);
   const cap=T('cap'),carga=T('carga'),sat=cap?carga/cap*100:0,satR=R('cap')?R('carga')/R('cap')*100:0;
-  const sob=rows.filter(x=>x.r.sat>100),alta=rows.filter(x=>x.r.sat>=85&&x.r.sat<=100);
+  const sob=rows.filter(x=>Math.round(x.r.sat)>100),alta=rows.filter(x=>{const s=Math.round(x.r.sat);return s>=85&&s<=100;});
   const prod=T('pp')+T('pv'),chg=T('cp')+T('cv'),nChg=T('cpN')+T('cvN');
-  const sim=S.cal==='sim'&&simActiva();
-  const dlt=(a,b,inv)=>{const d=a-b;if(Math.abs(d)<.5)return'';const bad=inv?d<0:d>0;return '<div class="kd" style="color:'+(bad?'#b4232f':'#1f6f66')+'">'+(d>0?'+':'')+nf0.format(d)+(inv?' h':' pts')+' vs real</div>';};
+  const sim=simActiva();
+  const dlt=(a,b,inv)=>{const d=a-b;if(Math.abs(d)<.5)return'';const bad=inv?d<0:d>0;return '<div class="kd" style="color:'+(bad?'#b4232f':'#1f6f66')+'">'+(d>0?'+':'')+nf0.format(d)+(inv?' h':' pts')+' vs actual</div>';};
   const e=est(sat);
   document.getElementById('kpis').innerHTML=
-   '<div class="kc '+(e.c==='ov'?'d':e.c==='hi'?'w':'s')+'"><div class="kl">Saturación global</div><div class="kv">'+pc(sat)+'</div><div class="ks">'+pill(sat)+' carga / capacidad</div>'+(sim?dlt(sat,satR):'')+'</div>'+
-   '<div class="kc '+(sob.length?'d':'s')+'"><div class="kl">Máquinas en sobrecarga</div><div class="kv">'+sob.length+' <span style="font-size:15px;color:var(--tl)">/ '+rows.length+'</span></div><div class="ks">'+(sob.length?sob.map(x=>x.m.id).join(', '):'Ninguna')+(alta.length?' · alta: '+alta.map(x=>x.m.id).join(', '):'')+'</div></div>'+
+   '<div class="kc '+(e.c==='ov'?'d':e.c==='hi'?'w':'s')+'"><div class="kl">Saturación global planta</div><div class="kv">'+pc(sat)+'</div><div class="ks">'+pill(sat)+' carga / capacidad</div>'+(sim?dlt(sat,satR):'')+'</div>'+
+   '<div class="kc '+(sob.length?'d':'s')+'"><div class="kl">Líneas en sobrecarga</div><div class="kv">'+sob.length+' <span style="font-size:15px;color:var(--tl)">/ '+rows.length+'</span></div><div class="ks">'+(sob.length?sob.map(x=>x.m.id).join(', '):'Ninguna')+(alta.length?' · alta: '+alta.map(x=>x.m.id).join(', '):'')+'</div></div>'+
    '<div class="kc"><div class="kl">Horas de producción</div><div class="kv">'+nf0.format(prod)+'</div><div class="ks">Plan. '+h0(T('pp'))+(S.mode==='all'?' · Prev. '+h0(T('pv')):'')+'</div></div>'+
    '<div class="kc w"><div class="kl">Horas en cambios</div><div class="kv">'+nf0.format(chg)+'</div><div class="ks">'+nf0.format(nChg)+' cambios · '+pc(cap?chg/cap*100:0)+' de la capacidad</div></div>'+
-   '<div class="kc"><div class="kl">Capacidad '+(sim?'simulada':'real')+'</div><div class="kv">'+nf0.format(cap)+'</div><div class="ks">Libre '+h0(Math.max(0,cap-carga))+(carga>cap?' · exceso '+h0(carga-cap):'')+'</div>'+(sim?dlt(cap,R('cap'),true):'')+'</div>';
+   '<div class="kc"><div class="kl">Capacidad '+(S.calMode==='actual'?'(calendario actual)':'(calendario '+(S.calMode==='turnos'?S.nT+'T':'personalizado')+')')+'</div><div class="kv">'+nf0.format(cap)+'</div><div class="ks">Libre '+h0(Math.max(0,cap-carga))+(carga>cap?' · exceso '+h0(carga-cap):'')+'</div>'+(sim?dlt(cap,R('cap'),true):'')+'</div>';
 }
+
+/* ---------- tendencia (SVG propio, sin librerías) ---------- */
+function renderTrend(){
+  const ms=mesesSel(),cal=vista();
+  const series=[
+    {k:'Termoformado',col:'var(--f-termo)',w:2,v:ms.map(ym=>satGrupo(lineasDe('Termoformado'),ym,cal).sat)},
+    {k:'Extrusión',col:'var(--f-extru)',w:2,v:ms.map(ym=>satGrupo(lineasDe('Extrusión'),ym,cal).sat)},
+    {k:'Global planta',col:'var(--f-global)',w:3,v:ms.map(ym=>satGrupo(MAQ,ym,cal).sat)}
+  ];
+  const W=720,H=340,L=44,Rm=120,T=14,B=34,pw=W-L-Rm,ph=H-T-B;
+  const mx=Math.max(120,Math.ceil((Math.max(...series.flatMap(s=>s.v))+5)/20)*20);
+  const x=i=>L+(ms.length===1?pw/2:i*pw/(ms.length-1)),y=v=>T+ph-v/mx*ph;
+  let g='';
+  for(let v=0;v<=mx;v+=20)g+='<line class="gl" x1="'+L+'" x2="'+(L+pw)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="ax" x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'%</text>';
+  ms.forEach((ym,i)=>g+='<text class="ax" x="'+x(i)+'" y="'+(H-10)+'" text-anchor="middle">'+mesC(ym)+'</text>');
+  // límite 100%: discontinua en gris, con nombre y valor
+  g+='<line x1="'+L+'" x2="'+(L+pw)+'" y1="'+y(100)+'" y2="'+y(100)+'" stroke="#6c757d" stroke-width="1.5" stroke-dasharray="6 4"/>';
+  series.forEach(s=>{g+='<polyline fill="none" stroke="'+s.col+'" stroke-width="'+s.w+'" stroke-linejoin="round" points="'+s.v.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+    s.v.forEach((v,i)=>g+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+s.col+'" stroke="#fff" stroke-width="2"/>');});
+  // etiquetas directas al final de cada línea (separadas para que no se pisen)
+  const ends=series.map(s=>({s,yy:y(s.v[s.v.length-1])})).concat([{lim:true,yy:y(100)}]).sort((a,b)=>a.yy-b.yy);
+  for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<28)ends[i].yy=ends[i-1].yy+28;
+  ends.forEach(e=>{if(e.lim){g+='<text x="'+(L+pw+12)+'" y="'+(e.yy+4)+'" font-size="11" fill="#6c757d">Límite 100%</text>';return;}
+    const v=e.s.v[e.s.v.length-1];g+='<text x="'+(L+pw+12)+'" y="'+(e.yy-2)+'" font-size="11" fill="#6c757d">'+e.s.k+'</text><text x="'+(L+pw+12)+'" y="'+(e.yy+12)+'" font-size="13" font-weight="700" fill="#1a1a2e">'+pc1(v)+' '+est(v).i+'</text>';});
+  // capa de ratón: un tramo por mes con guía vertical y tooltip
+  ms.forEach((ym,i)=>{const x0=i===0?L:(x(i-1)+x(i))/2,x1=i===ms.length-1?L+pw:(x(i)+x(i+1))/2;
+    const tip='<b>'+mesLbl(ym)+'</b><br>'+series.map(s=>'<i class="sw ln" style="background:'+s.col+'"></i>'+s.k+': <b style="color:#fff">'+pc1(s.v[i])+'</b> '+est(s.v[i]).i).join('<br>');
+    g+='<g class="hv"'+tipAttr(tip)+'><rect x="'+x0+'" y="'+T+'" width="'+(x1-x0)+'" height="'+ph+'"/><line x1="'+x(i)+'" x2="'+x(i)+'" y1="'+T+'" y2="'+(T+ph)+'"/></g>';});
+  document.getElementById('trend').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Tendencia de saturación mensual por familia">'+g+'</svg>';
+  document.getElementById('trendLeg').innerHTML=series.map(s=>'<span><i class="sw ln" style="background:'+s.col+(s.w>2?';height:4px':'')+'"></i>'+s.k+'</span>').join('')+'<span><i class="sw dsh"></i>Límite 100%</span>';
+}
+
+/* ---------- mapas de calor ---------- */
+function hmCell(c,attrs){if(!c.car&&!c.carga)return '<td class="na">—</td>';const e=est(c.sat);
+  return '<td class="'+e.c+' num"'+attrs+'>'+pc1(c.sat)+'</td>';}
+function renderHeatFam(){
+  const ms=mesesSel(),cal=vista();
+  let h='<thead><tr><th>Familia</th>'+ms.map(ym=>'<th class="c">'+mesC(ym)+'</th>').join('')+'</tr></thead><tbody>';
+  FAMILIAS.forEach(f=>{h+='<tr data-fam="'+f+'" class="'+(f===S.fam?'sel':'')+'"><td>'+f+'</td>';
+    ms.forEach(ym=>{const g=satGrupo(lineasDe(f),ym,cal);
+      h+=hmCell(g,tipAttr('<b>'+f+' · '+mesLbl(ym)+'</b><br>Capacidad '+h0(g.cap)+' · carga '+h0(g.car)+'<br><b>Saturación '+pc1(g.sat)+' ('+est(g.sat).t+')</b><br><small>Clic para ver sus líneas</small>'));});
+    h+='</tr>';});
+  document.getElementById('hmFam').innerHTML=h+'</tbody>';
+}
+function renderHeatLin(){
+  const ms=mesesSel(),cal=vista();
+  document.getElementById('hmLinT').textContent='🌡️ Mapa de calor – Capacidad por línea ('+S.fam+')';
+  let h='<thead><tr><th>Línea</th>'+ms.map(ym=>'<th class="c">'+mesC(ym)+'</th>').join('')+'</tr></thead><tbody>';
+  lineasDe(S.fam).forEach(m=>{h+='<tr><td>'+m.id+'</td>';
+    ms.forEach(ym=>{const c=celda(m.id,ym,S.mode,cal);
+      h+=hmCell(c,' data-cell="'+m.id+'|'+ym+'"'+tipAttr('<b>'+m.id+' · '+mesLbl(ym)+'</b><br>'+TURNOS[c.turno].lbl+' · capacidad '+h0(c.cap.h)+'<br>Producción '+h1(c.pp+c.pv)+' · cambios '+h1(c.cp+c.cv)+'<br><b>Saturación '+pc1(c.sat)+' ('+est(c.sat).t+')</b><br><small>Clic para ver el detalle</small>'));});
+    h+='</tr>';});
+  document.getElementById('hmLin').innerHTML=h+'</tbody>';
+}
+
+/* ---------- barras por línea de la familia seleccionada ---------- */
 function renderBars(rows,per){
-  const sim=S.cal==='sim'&&simActiva();
-  document.getElementById('satSub').innerHTML='Horas de carga sobre la capacidad de cada máquina ('+per+', calendario '+(S.cal==='sim'?'simulado':'real')+'). La línea vertical marca el 100% de capacidad'+(sim?'; la discontinua, dónde estaría el 100% con el calendario real':'')+'. Pasa el ratón por una barra para ver el desglose.';
+  const sim=simActiva();
+  document.getElementById('satT').textContent='📊 Saturación por línea · '+S.fam;
+  document.getElementById('satSub').innerHTML='Horas de carga sobre la capacidad de cada línea ('+per+', calendario '+calNombre()+'). La línea vertical marca el 100% de capacidad'+(sim?'; la discontinua, dónde estaría el 100% con el calendario actual':'')+'. Pasa el ratón por una barra para ver el desglose; clic para abrir su detalle.';
   document.getElementById('leg').innerHTML=serVis().map(s=>'<span><i class="sw" style="background:var('+s[2]+')"></i>'+s[1]+'</span>').join('')+'<span><i class="sw" style="background:var(--s-free);border:1px solid #ced4da"></i>Capacidad libre</span><span><i class="sw mk"></i>100% capacidad</span>';
   const maxS=Math.max(120,...rows.map(x=>x.r.sat+5),...(sim?rows.map(x=>x.real.cap?x.r.cap/x.real.cap*100+5:0):[]));
   const sc=v=>v/maxS*100;
@@ -396,104 +513,114 @@ function renderBars(rows,per){
   rows.forEach(({m,r,real})=>{
     let left=0;const segs=serVis().filter(s=>r[s[0]]>0).map(s=>{const w=r.cap?r[s[0]]/r.cap*100:0;const o={k:s,l:left,w};left+=w;return o;});
     const segH=segs.map((o,i)=>'<div class="bseg'+(i===0?' first':'')+(i===segs.length-1?' last':'')+'" style="left:'+sc(o.l)+'%;width:'+sc(o.w)+'%;background:var('+o.k[2]+')"></div>').join('');
-    const realMk=sim&&real.cap&&Math.abs(r.cap-real.cap)>.5?'<div class="b100r" style="left:'+sc(r.cap/real.cap*100)+'%" ></div>':'';
-    const tip='<b>'+m.id+'</b> · '+TURNOS[turnoDe(m.id,S.cal)].lbl+'<br>Capacidad: '+h0(r.cap)+'<br>'+serVis().map(s=>s[1]+': '+h1(r[s[0]])+(s[0]==='cp'?' ('+r.cpN+')':s[0]==='cv'?' ('+r.cvN+')':'')).join('<br>')+'<br><b>Saturación: '+pc(r.sat)+'</b>';
-    html+='<div class="brow"><div class="bn">'+m.id+'<small>'+m.tipo+' · '+TURNOS[turnoDe(m.id,S.cal)].lbl+'</small></div>'+
-      '<div class="bt" data-tip="'+encodeURIComponent(tip)+'" data-maq="'+m.id+'">'+segH+'<div class="b100" style="left:'+sc(100)+'%"></div>'+realMk+'</div>'+
-      '<div class="bv"><b class="num">'+pc(r.sat)+'</b>'+pill(r.sat)+(sim&&Math.abs(r.sat-real.sat)>=.5?'<small>real '+pc(real.sat)+'</small>':'')+'</div></div>';
+    const realMk=sim&&real.cap&&Math.abs(r.cap-real.cap)>.5?'<div class="b100r" style="left:'+sc(r.cap/real.cap*100)+'%"></div>':'';
+    const tl=turnoLbl(m.id,vista());
+    const tip='<b>'+m.id+'</b> · '+tl+'<br>Capacidad: '+h0(r.cap)+'<br>'+serVis().map(s=>s[1]+': '+h1(r[s[0]])+(s[0]==='cp'?' ('+r.cpN+')':s[0]==='cv'?' ('+r.cvN+')':'')).join('<br>')+'<br><b>Saturación: '+pc(r.sat)+'</b>';
+    html+='<div class="brow"><div class="bn">'+m.id+'<small>'+tl+'</small></div>'+
+      '<div class="bt"'+tipAttr(tip)+' data-maq="'+m.id+'">'+segH+'<div class="b100" style="left:'+sc(100)+'%"></div>'+realMk+'</div>'+
+      '<div class="bv"><b class="num">'+pc(r.sat)+'</b>'+pill(r.sat)+(sim&&Math.abs(r.sat-real.sat)>=.5?'<small>actual '+pc(real.sat)+'</small>':'')+'</div></div>';
   });
   const ticks=[];for(let v=0;v<=maxS;v+=20)ticks.push(v);
   html+='<div class="axis"><div></div><div>'+ticks.map(v=>'<span style="left:'+sc(v)+'%">'+v+'%</span>').join('')+'</div><div></div></div>';
   document.getElementById('bars').innerHTML=html;
 }
-function renderHeat(){
-  let h='<thead><tr><th>Máquina</th>';for(let i=S.de;i<=S.ha;i++)h+='<th class="c">'+mesC(MESES[i])+'</th>';h+='</tr></thead><tbody>';
-  maqVis().forEach(m=>{h+='<tr><td><b>'+m.id+'</b></td>';
-    for(let i=S.de;i<=S.ha;i++){const c=celda(m.id,MESES[i],S.mode,S.cal);
-      if(!c.carga){h+='<td class="na">—</td>';continue;}const e=est(c.sat);
-      const tip='<b>'+m.id+' · '+mesLbl(c.ym)+'</b><br>'+TURNOS[c.turno].lbl+' · capacidad '+h0(c.cap.h)+'<br>Producción '+h1(c.pp+c.pv)+' · cambios '+h1(c.cp+c.cv)+'<br><b>Saturación '+pc(c.sat)+' ('+e.t+')</b>';
-      h+='<td class="'+e.c+' num" data-cell="'+m.id+'|'+c.ym+'" data-tip="'+encodeURIComponent(tip)+'">'+(e.c==='ov'?'⛔ ':'')+pc(c.sat)+'</td>';}
-    h+='</tr>';});
-  document.getElementById('hm').innerHTML=h+'</tbody>';
-}
-function renderSim(){
-  const opts=c=>Object.keys(TURNOS).map(k=>'<option value="'+k+'"'+(k===c?' selected':'')+'>'+TURNOS[k].lbl+'</option>').join('');
-  document.getElementById('simAll').innerHTML=opts('3T');
-  let h='<thead><tr><th>Máquina</th><th>Turnos reales</th><th>Turnos simulados</th><th class="r">Cap. real</th><th class="r">Cap. sim.</th><th class="r">Sat. real</th><th class="r">Sat. sim.</th></tr></thead><tbody>';
-  maqVis().forEach(m=>{const real=rango(m.id,S.mode,'real'),sim=rango(m.id,S.mode,'sim');const ch=S.sim[m.id]&&S.sim[m.id]!==m.turno;
-    const d=sim.sat-real.sat;
-    h+='<tr><td><b>'+m.id+'</b></td><td>'+TURNOS[m.turno].lbl+'</td><td><select data-sim="'+m.id+'" class="'+(ch?'chg':'')+'">'+opts(turnoDe(m.id,'sim'))+'</select></td>'+
-      '<td class="r num">'+h0(real.cap)+'</td><td class="r num">'+(ch?'<b>'+h0(sim.cap)+'</b>':h0(sim.cap))+'</td>'+
-      '<td class="r">'+pc(real.sat)+' '+est(real.sat).i+'</td><td class="r">'+(ch?'<b>'+pc(sim.sat)+'</b> '+est(sim.sat).i+' <span class="dl '+(d>0?'up':'dn')+'">('+(d>0?'+':'')+nf0.format(d)+')</span>':pc(sim.sat)+' '+est(sim.sat).i)+'</td></tr>';});
-  document.getElementById('simTbl').innerHTML=h+'</tbody>';
-}
 function renderDet(rows){
   const all=S.mode==='all';
-  let h='<thead><tr><th>Máquina</th><th>Turnos</th><th class="r">Capacidad</th><th class="r">Prod. planificada</th>'+(all?'<th class="r">Prod. previsiones</th>':'')+'<th class="r">Cambios plan.</th>'+(all?'<th class="r">Cambios prev.</th>':'')+'<th class="r">Carga total</th><th class="r">Libre / exceso</th><th>Saturación</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Línea</th><th>Turnos</th><th class="r">Capacidad</th><th class="r">Prod. planificada</th>'+(all?'<th class="r">Prod. previsiones</th>':'')+'<th class="r">Cambios plan.</th>'+(all?'<th class="r">Cambios prev.</th>':'')+'<th class="r">Carga total</th><th class="r">Libre / exceso</th><th>Saturación</th></tr></thead><tbody>';
   const chg=(n,v)=>n?h1(v)+' <small style="color:var(--tl)">('+n+')</small>':'—';
   rows.forEach(({m,r})=>{const lib=r.cap-r.carga;
-    h+='<tr class="mrow" data-open="'+m.id+'"><td><b>'+(S.open[m.id]?'▾ ':'▸ ')+m.id+'</b> <small style="color:var(--tl)">'+m.tipo+'</small></td><td>'+TURNOS[turnoDe(m.id,S.cal)].lbl+'</td><td class="r num">'+h0(r.cap)+'</td><td class="r num">'+h1(r.pp)+'</td>'+(all?'<td class="r num">'+h1(r.pv)+'</td>':'')+
+    h+='<tr class="mrow" data-open="'+m.id+'"><td><b>'+(S.open[m.id]?'▾ ':'▸ ')+m.id+'</b></td><td>'+turnoLbl(m.id,vista())+'</td><td class="r num">'+h0(r.cap)+'</td><td class="r num">'+h1(r.pp)+'</td>'+(all?'<td class="r num">'+h1(r.pv)+'</td>':'')+
       '<td class="r num">'+chg(r.cpN,r.cp)+'</td>'+(all?'<td class="r num">'+chg(r.cvN,r.cv)+'</td>':'')+'<td class="r num"><b>'+h1(r.carga)+'</b></td><td class="r num" style="color:'+(lib<0?'#b4232f':'#1f6f66')+';font-weight:600">'+(lib<0?'−':'+')+h0(Math.abs(lib))+'</td><td><b class="num">'+pc(r.sat)+'</b> '+pill(r.sat)+'</td></tr>';
-    if(S.open[m.id])Object.entries(r.fam).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([f,v])=>{const fc=famById[f];
+    if(S.open[m.id])Object.entries(r.fmt).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([f,v])=>{const fc=fmtById[f];
       h+='<tr class="frow"><td colspan="2">'+fc.id+' · '+fc.nm+' <small>(cambio '+nf1.format(fc.tc)+' h)</small></td><td></td><td class="r num">'+h1(v.pp)+'</td>'+(all?'<td class="r num">'+h1(v.pv)+'</td>':'')+'<td class="r num">'+chg(v.cpN,v.cp)+'</td>'+(all?'<td class="r num">'+chg(v.cvN,v.cv)+'</td>':'')+'<td class="r num">'+h1(v.pp+v.pv+v.cp+v.cv)+'</td><td></td><td></td></tr>';});
   });
   const T=k=>rows.reduce((a,x)=>a+x.r[k],0),cap=T('cap'),car=T('carga');
-  h+='</tbody><tfoot><tr><td colspan="2">Total</td><td class="r num">'+h0(cap)+'</td><td class="r num">'+h1(T('pp'))+'</td>'+(all?'<td class="r num">'+h1(T('pv'))+'</td>':'')+'<td class="r num">'+chg(T('cpN'),T('cp'))+'</td>'+(all?'<td class="r num">'+chg(T('cvN'),T('cv'))+'</td>':'')+'<td class="r num">'+h1(car)+'</td><td class="r num">'+(cap-car<0?'−':'+')+h0(Math.abs(cap-car))+'</td><td><b>'+pc(cap?car/cap*100:0)+'</b></td></tr></tfoot>';
+  h+='</tbody><tfoot><tr><td colspan="2">Total '+S.fam+'</td><td class="r num">'+h0(cap)+'</td><td class="r num">'+h1(T('pp'))+'</td>'+(all?'<td class="r num">'+h1(T('pv'))+'</td>':'')+'<td class="r num">'+chg(T('cpN'),T('cp'))+'</td>'+(all?'<td class="r num">'+chg(T('cvN'),T('cv'))+'</td>':'')+'<td class="r num">'+h1(car)+'</td><td class="r num">'+(cap-car<0?'−':'+')+h0(Math.abs(cap-car))+'</td><td><b>'+pc(cap?car/cap*100:0)+'</b> '+pill(cap?car/cap*100:0)+'</td></tr></tfoot>';
   document.getElementById('det').innerHTML=h;
 }
 
-/* ---------- detalle máquina × mes ---------- */
+/* ---------- detalle línea × mes ---------- */
 function abrirDetalle(maqId,ym){
-  const c=celda(maqId,ym,S.mode,S.cal),m=MAQ.find(x=>x.id===maqId),all=S.mode==='all';
+  const c=celda(maqId,ym,S.mode,vista()),m=maqById[maqId],all=S.mode==='all',tp=turnoProd(maqId,ym);
   const parMes=PARADAS.filter(p=>p.maq===maqId&&p.fecha.startsWith(ym));
-  let h='<h3>'+maqId+' · '+mesLbl(ym)+'</h3><div style="font-size:12px;color:var(--tl)">'+m.tipo+' · calendario '+(S.cal==='sim'&&S.sim[maqId]?'simulado':'real')+': '+TURNOS[c.turno].lbl+' · '+(all?'planificado + previsiones':'solo planificado')+'</div>';
+  let h='<h3>'+maqId+' · '+mesLbl(ym)+'</h3><div style="font-size:12px;color:var(--tl)">'+m.tipo+' · calendario '+calNombre()+': '+TURNOS[c.turno].lbl+(c.turno!==tp?' (calendario actual: '+TURNOS[tp].lbl+')':'')+' · '+(all?'planificado + previsiones':'solo planificado')+'</div>';
   h+='<div class="mg"><div>Capacidad<b>'+h0(c.cap.h)+'</b>'+c.cap.dias+' días · '+c.cap.fest+' festivos'+(c.cap.par?' · −'+c.cap.par+' h paradas':'')+'</div><div>Producción<b>'+h1(c.pp+c.pv)+'</b>Plan. '+h1(c.pp)+(all?' · prev. '+h1(c.pv):'')+'</div><div>Cambios<b>'+h1(c.cp+c.cv)+'</b>'+(c.cpN+c.cvN)+' cambios</div><div>Saturación<b>'+pc(c.sat)+'</b>'+pill(c.sat)+'</div></div>';
-  // barra de tiempo
   let l=0;const tot=Math.max(c.cap.h,c.carga);
-  h+='<div class="bt" style="cursor:default;height:22px">'+serVis().filter(s=>c[s[0]]>0).map(s=>{const w=c[s[0]]/tot*100;const o='<div class="bseg" style="left:'+l+'%;width:'+w+'%;background:var('+s[2]+')" title="'+s[1]+': '+h1(c[s[0]])+'"></div>';l+=w;return o;}).join('')+'<div class="b100" style="left:'+(c.cap.h/tot*100)+'%"></div></div>';
+  h+='<div class="bt" style="cursor:default;height:22px">'+serVis().filter(s=>c[s[0]]>0).map(s=>{const w=c[s[0]]/tot*100;const o='<div class="bseg" style="left:'+l+'%;width:'+w+'%;background:var('+s[2]+')"></div>';l+=w;return o;}).join('')+'<div class="b100" style="left:'+(c.cap.h/tot*100)+'%"></div></div>';
   h+='<div class="leg" style="margin-top:8px">'+serVis().map(s=>'<span><i class="sw" style="background:var('+s[2]+')"></i>'+s[1]+' '+h1(c[s[0]])+'</span>').join('')+'</div>';
   if(parMes.length)h+='<div class="note">Paradas del calendario: '+parMes.map(p=>fD(p.fecha)+' '+p.motivo+' ('+p.h+' h)').join(' · ')+'</div>';
-  // órdenes en secuencia
   h+='<h4>Órdenes planificadas (en secuencia)</h4>';
   if(!c.ofs.length)h+='<div class="note">Sin órdenes planificadas este mes.</div>';
-  else{h+='<table><thead><tr><th>#</th><th>Inicio</th><th>OF</th><th>Material</th><th>Familia</th><th class="r">Cantidad</th><th class="r">Cambio antes</th><th class="r">Producción</th></tr></thead><tbody>';
-    c.ofs.forEach((o,i)=>{const mt=matById[o.mat];h+='<tr><td>'+(i+1)+'</td><td>'+fD(o.fIni)+'</td><td><b>'+o.of+'</b></td><td>'+o.mat+' <small style="color:var(--tl)">'+mt.nm+'</small></td><td>'+o.fam+'</td><td class="r num">'+nf0.format(o.qty)+' '+mt.ud+'</td><td class="r">'+(o.hChg?'<span class="chg-tag">⇄ '+h1(o.hChg)+'</span>':'—')+'</td><td class="r num">'+h1(o.hProd)+'</td></tr>';});
+  else{h+='<table><thead><tr><th>#</th><th>Inicio</th><th>OF</th><th>Material</th><th>Formato</th><th class="r">Cantidad</th><th class="r">Cambio antes</th><th class="r">Producción</th></tr></thead><tbody>';
+    c.ofs.forEach((o,i)=>{const mt=matById[o.mat];h+='<tr><td>'+(i+1)+'</td><td>'+fD(o.fIni)+'</td><td><b>'+o.of+'</b></td><td>'+o.mat+' <small style="color:var(--tl)">'+mt.nm+'</small></td><td>'+o.fmt+'</td><td class="r num">'+nf0.format(o.qty)+' '+mt.ud+'</td><td class="r">'+(o.hChg?'<span class="chg-tag">⇄ '+h1(o.hChg)+'</span>':'—')+'</td><td class="r num">'+h1(o.hProd)+'</td></tr>';});
     h+='</tbody></table>';}
-  if(all){h+='<h4>Previsiones (secuenciación perfecta: una campaña por familia)</h4>';
-    if(!c.prevFam||!c.prevFam.length)h+='<div class="note">Sin previsiones este mes.</div>';
-    else{h+='<table><thead><tr><th>Familia</th><th>Materiales</th><th class="r">Cantidad</th><th class="r">Cambio</th><th class="r">Producción</th></tr></thead><tbody>';
-      c.prevFam.forEach(g=>{const fc=famById[g.fam];h+='<tr><td><b>'+fc.id+'</b> '+fc.nm+'</td><td>'+g.items.map(p=>p.mat).join(', ')+'</td><td class="r num">'+g.items.map(p=>nf0.format(p.qty)+' '+matById[p.mat].ud).join('<br>')+'</td><td class="r">'+(g.chg?'<span class="chg-tag">⇄ '+h1(g.chg)+'</span>':'<small style="color:var(--tl)">0 h · ya en planificado</small>')+'</td><td class="r num">'+h1(g.h)+'</td></tr>';});
+  if(all){h+='<h4>Previsiones (secuenciación perfecta: una campaña por formato)</h4>';
+    if(!c.prevFmt.length)h+='<div class="note">Sin previsiones este mes.</div>';
+    else{h+='<table><thead><tr><th>Formato</th><th>Materiales</th><th class="r">Cantidad</th><th class="r">Cambio</th><th class="r">Producción</th></tr></thead><tbody>';
+      c.prevFmt.forEach(g=>{const fc=fmtById[g.fmt];h+='<tr><td><b>'+fc.id+'</b> '+fc.nm+'</td><td>'+g.items.map(p=>p.mat).join(', ')+'</td><td class="r num">'+g.items.map(p=>nf0.format(p.qty)+' '+matById[p.mat].ud).join('<br>')+'</td><td class="r">'+(g.chg?'<span class="chg-tag">⇄ '+h1(g.chg)+'</span>':'<small style="color:var(--tl)">0 h · ya en planificado</small>')+'</td><td class="r num">'+h1(g.h)+'</td></tr>';});
       h+='</tbody></table>';}}
-  document.getElementById('mDetB').innerHTML=h;document.getElementById('mDet').classList.add('sh');document.getElementById('tip').style.display='none';
+  document.getElementById('mDetB').innerHTML=h;abrir('mDet');
+}
+
+/* ---------- calendario personalizado ---------- */
+let BORR={}; // borrador del modal: {línea:{mes:turno}}
+const optsT=(sel,corto)=>Object.keys(TURNOS).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+' title="'+TURNOS[k].lbl+'">'+(corto?k[0]:k[0]+' turno'+(k[0]>1?'s':'')+' · '+TURNOS[k].lbl.split('· ')[1])+'</option>').join('');
+function abrirCal(){
+  BORR={};MAQ.forEach(m=>{BORR[m.id]={};MESES.forEach(ym=>BORR[m.id][ym]=(S.pers[m.id]&&S.pers[m.id][ym])||turnoProd(m.id,ym));});
+  ['pcAllT','pcMesT','pcMaqT'].forEach(id=>document.getElementById(id).innerHTML=optsT('3T',true));
+  document.getElementById('pcMes').innerHTML=MESES.map(ym=>'<option value="'+ym+'">'+MN[ymParts(ym).m-1].slice(0,3)+'</option>').join('');
+  renderCalGrid();abrir('mCal');
+}
+function lineasModal(){const t=document.getElementById('pcTipo').value,q=document.getElementById('pcFil').value.toUpperCase().split(/[,\s]+/).filter(Boolean);
+  return MAQ.filter(m=>(!t||m.tipo===t)&&(!q.length||q.some(x=>m.id.includes(x))));}
+function renderCalGrid(){
+  const ls=lineasModal();
+  document.getElementById('pcMaq').innerHTML=ls.map(m=>'<option>'+m.id+'</option>').join('');
+  let h='<thead><tr><th>Línea</th>'+MESES.map(ym=>'<th>'+MN[ymParts(ym).m-1].slice(0,3)+'</th>').join('')+'</tr></thead><tbody>';
+  ls.forEach(m=>{h+='<tr><td><b>'+m.id+'</b> <small style="color:var(--tl)">'+m.tipo+'</small></td>'+MESES.map(ym=>{const v=BORR[m.id][ym];
+    return '<td><select data-pc="'+m.id+'|'+ym+'" class="'+(v!==turnoProd(m.id,ym)?'chg':'')+'">'+optsT(v,true)+'</select></td>';}).join('')+'</tr>';});
+  if(!ls.length)h+='<tr><td colspan="'+(MESES.length+1)+'" style="color:var(--tl)">Ninguna línea coincide con el filtro.</td></tr>';
+  document.getElementById('pcGrid').innerHTML=h+'</tbody>';
 }
 
 /* =====================================================================
    EVENTOS
    ===================================================================== */
-function tabs(id,key){document.getElementById(id).addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;
-  S[key]=t.dataset.v;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===t));render();});}
-tabs('tMode','mode');tabs('tCal','cal');
-function setCal(v){S.cal=v;[...document.getElementById('tCal').children].forEach(x=>x.classList.toggle('on',x.dataset.v===v));}
+const $=id=>document.getElementById(id);
+const tip=$('tip');
+function abrir(id){$(id).classList.add('sh');tip.style.display='none';}
+function cerrar(id){$(id).classList.remove('sh');}
+$('tMode').addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;S.mode=t.dataset.v;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===t));render();});
+function setCalMode(v){S.calMode=v;document.querySelector('input[name=cal][value="'+v+'"]').checked=true;render();}
+$('fNT').innerHTML=optsT('3T',false);$('fNT').value=S.nT+'T';
+document.querySelectorAll('input[name=cal]').forEach(r=>r.addEventListener('change',()=>{if(r.value==='pers'&&!Object.keys(S.pers).length){abrirCal();}setCalMode(r.value);}));
+$('fNT').addEventListener('change',e=>{S.nT=+e.target.value[0];setCalMode('turnos');});
+$('btnPers').addEventListener('click',e=>{e.preventDefault();abrirCal();});
 (function initFiltros(){
   const o=MESES.map((ym,i)=>'<option value="'+i+'">'+mesLbl(ym)+'</option>').join('');
-  const de=document.getElementById('fDe'),ha=document.getElementById('fHa');de.innerHTML=o;ha.innerHTML=o;de.value=S.de;ha.value=S.ha;
-  de.onchange=()=>{S.de=+de.value;if(S.ha<S.de){S.ha=S.de;ha.value=S.ha;}render();};
-  ha.onchange=()=>{S.ha=+ha.value;if(S.de>S.ha){S.de=S.ha;de.value=S.de;}render();};
-  document.getElementById('fLin').onchange=e=>{S.lin=e.target.value;render();};
+  $('fDe').innerHTML=o;$('fHa').innerHTML=o;$('fDe').value=S.de;$('fHa').value=S.ha;
+  $('fDe').onchange=()=>{S.de=+$('fDe').value;if(S.ha<S.de){S.ha=S.de;$('fHa').value=S.ha;}render();};
+  $('fHa').onchange=()=>{S.ha=+$('fHa').value;if(S.de>S.ha){S.de=S.ha;$('fDe').value=S.de;}render();};
 })();
-document.getElementById('simTbl').addEventListener('change',e=>{const id=e.target.dataset.sim;if(!id)return;
-  S.sim[id]=e.target.value;setCal('sim');render();});
-document.getElementById('simAllBtn').onclick=()=>{const v=document.getElementById('simAll').value;maqVis().forEach(m=>S.sim[m.id]=v);setCal('sim');render();};
-document.getElementById('simReset').onclick=()=>{S.sim={};setCal('real');render();};
-document.getElementById('det').addEventListener('click',e=>{const r=e.target.closest('[data-open]');if(!r)return;S.open[r.dataset.open]=!S.open[r.dataset.open];render();});
-document.getElementById('hm').addEventListener('click',e=>{const c=e.target.closest('[data-cell]');if(!c)return;const [m,ym]=c.dataset.cell.split('|');abrirDetalle(m,ym);});
-document.getElementById('bars').addEventListener('click',e=>{const b=e.target.closest('[data-maq]');if(!b)return;S.open[b.dataset.maq]=true;render();document.querySelector('[data-open="'+b.dataset.maq+'"]').scrollIntoView({behavior:'smooth',block:'center'});});
-document.getElementById('mDetX').onclick=()=>document.getElementById('mDet').classList.remove('sh');
-document.getElementById('mDet').onclick=e=>{if(e.target.id==='mDet')e.target.classList.remove('sh');};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('mDet').classList.remove('sh');});
-// Tooltip
-const tip=document.getElementById('tip');
-document.addEventListener('mousemove',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.style.display='none';return;}
+$('fTabs').addEventListener('click',e=>{const t=e.target.closest('.ftab');if(!t)return;S.fam=t.dataset.f;render();});
+$('hmFam').addEventListener('click',e=>{const r=e.target.closest('[data-fam]');if(!r)return;S.fam=r.dataset.fam;render();});
+$('hmLin').addEventListener('click',e=>{const c=e.target.closest('[data-cell]');if(!c)return;const [m,ym]=c.dataset.cell.split('|');abrirDetalle(m,ym);});
+$('det').addEventListener('click',e=>{const r=e.target.closest('[data-open]');if(!r)return;S.open[r.dataset.open]=!S.open[r.dataset.open];render();});
+$('bars').addEventListener('click',e=>{const b=e.target.closest('[data-maq]');if(!b)return;S.open[b.dataset.maq]=true;render();document.querySelector('[data-open="'+b.dataset.maq+'"]').scrollIntoView({behavior:'smooth',block:'center'});});
+// modal calendario
+$('pcTipo').onchange=renderCalGrid;$('pcFil').oninput=renderCalGrid;
+$('pcGrid').addEventListener('change',e=>{const k=e.target.dataset.pc;if(!k)return;const [m,ym]=k.split('|');BORR[m][ym]=e.target.value;e.target.classList.toggle('chg',e.target.value!==turnoProd(m,ym));});
+$('pcAll').onclick=()=>{const v=$('pcAllT').value;lineasModal().forEach(m=>MESES.forEach(ym=>BORR[m.id][ym]=v));renderCalGrid();};
+$('pcMesB').onclick=()=>{const v=$('pcMesT').value,ym=$('pcMes').value;lineasModal().forEach(m=>BORR[m.id][ym]=v);renderCalGrid();};
+$('pcMaqB').onclick=()=>{const v=$('pcMaqT').value,id=$('pcMaq').value;if(id)MESES.forEach(ym=>BORR[id][ym]=v);renderCalGrid();};
+$('pcReset').onclick=()=>{MAQ.forEach(m=>MESES.forEach(ym=>BORR[m.id][ym]=turnoProd(m.id,ym)));renderCalGrid();};
+$('pcSave').onclick=()=>{S.pers=JSON.parse(JSON.stringify(BORR));cerrar('mCal');setCalMode('pers');};
+// cerrar modales
+$('mDetX').onclick=()=>cerrar('mDet');$('mCalX').onclick=()=>cerrar('mCal');
+['mDet','mCal'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)cerrar(id);}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cerrar('mDet');cerrar('mCal');}});
+// tooltip
+document.addEventListener('mousemove',e=>{const t=e.target.closest('[data-tip]');if(!t||document.querySelector('.mo.sh')){tip.style.display='none';return;}
   tip.innerHTML=decodeURIComponent(t.dataset.tip);tip.style.display='block';
   const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-10),y=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-10);tip.style.left=x+'px';tip.style.top=y+'px';});
 
