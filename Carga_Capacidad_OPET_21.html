@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Ondupet — Capacity Planning v4</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
 :root{--primary:#0d1b2a;--secondary:#1b2838;--accent:#00b4d8;--accent2:#0077b6;--danger:#e63946;--warning:#f4a261;--success:#2a9d8f;--bg:#f0f2f5;--card:#fff;--text:#1a1a2e;--tl:#6c757d;--border:#dee2e6;--sbw:250px;--hh:56px;}
@@ -212,12 +211,12 @@ tr:hover td{background:rgba(0,180,216,.03);}
 </style>
 </head>
 <body>
-<!-- LOADING OVERLAY (Supabase) -->
+<!-- LOADING OVERLAY -->
 <div id="loadingOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:9999;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:14px;padding:32px 52px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)">
     <div style="font-size:34px;margin-bottom:12px">⚙️</div>
     <div style="font-size:16px;font-weight:700;color:#0d1b2a;margin-bottom:4px">Cargando datos…</div>
-    <div style="font-size:12px;color:#6c757d">Conectando con Supabase</div>
+    <div style="font-size:12px;color:#6c757d">Cargando datos de prueba</div>
   </div>
 </div>
 <!-- SIDEBAR -->
@@ -596,10 +595,19 @@ Analiza máquinas con sat. &gt; 85% y propone mover OFs a la ruta alternativa ve
 
 
 <script>
-/* ========== SUPABASE CONFIG ========== */
-const SUPABASE_URL='https://zwfmgeylfxmsusrzpilq.supabase.co';
-const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3Zm1nZXlsZnhtc3VzcnpwaWxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4OTA1MTQsImV4cCI6MjA5NTQ2NjUxNH0.9XzRMdLgdHMO8mwNWjSNrlB9mrvJfwBP-c8e7K8Uc6o';
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+/* ========== MODO DEMO: SIN CONEXIÓN A SUPABASE ==========
+   Cliente simulado en memoria: no se conecta a ninguna base de datos.
+   Las lecturas devuelven vacío y las escrituras se ignoran sin error,
+   así que la página funciona solo con los datos de prueba cargados al arrancar. */
+const sb=(function(){
+  function q(){
+    var p=Promise.resolve({data:[],error:null});
+    var o={then:function(a,b){return p.then(a,b);},catch:function(f){return p.catch(f);},finally:function(f){return p.finally(f);}};
+    ['select','order','eq','neq','in','gt','gte','lt','lte','limit','single','maybeSingle','insert','upsert','update','delete','match','range'].forEach(function(m){o[m]=function(){return o;};});
+    return o;
+  }
+  return {from:function(){return q();},rpc:function(){return q();}};
+})();
 
 function showLoading(on){const el=document.getElementById('loadingOverlay');if(el)el.style.display=on?'flex':'none';}
 
@@ -1094,7 +1102,7 @@ function svPed(){
 function dPed(i){if(!confirm('Eliminar '+PED[i].id+'?'))return;PED.splice(i,1);rPed();}
 
 function genDemoData(){
-  if(!FAM.length||!RD.length){alert('Carga los datos de Supabase primero (botón Sincronizar).');return;}
+  if(!FAM.length||!RD.length){alert('No hay materiales ni familias cargados.');return;}
   var keepExisting=confirm('¿Añadir datos demo a los existentes?\n\nAceptar = añadir\nCancelar = limpiar y regenerar');
   if(!keepExisting){
     CYC.length=0;
@@ -2456,6 +2464,256 @@ function popMaqFilter(){
   if(cur&&macsConMaterial.has(cur))sel.value=cur;else sel.value='';
 }
 
+/* ========== DATOS DE PRUEBA (mismos que Carga_Capacidad_OPET.html) ========== */
+function loadDemoData(silent){
+  /* ── Clear all existing data ── */
+  PED.length=0; CYC.length=0;
+  Object.keys(ordersCreated).forEach(function(k){delete ordersCreated[k];});
+  Object.keys(DCData).forEach(function(k){delete DCData[k];});
+  Object.keys(CYC_PLACEMENTS).forEach(function(k){delete CYC_PLACEMENTS[k];});
+  if(typeof stockDataOPET!=='undefined')Object.keys(stockDataOPET).forEach(function(k){delete stockDataOPET[k];});
+  nxPed=20001; nxCy=1; nextOfId=90215;
+  if(typeof poolConsultas!=='undefined')poolConsultas.length=0;
+  if(typeof temporalReservas!=='undefined')temporalReservas.length=0;
+
+  /* ── Set machine OEEs ── */
+  maqOEE['T1']=85; maqOEE['T2']=85;
+  if(mNamesAll.indexOf('T1')<0)mNamesAll.push('T1');
+  if(mNamesAll.indexOf('T2')<0)mNamesAll.push('T2');
+
+  /* ── Self-contained material master (RD) — independiente de Supabase ── */
+  RD.length=0;
+  [
+   ['BAN-T400','Bandeja T400 PET transparente','T1',5200,85,'T3',4800,'MTO'],
+   ['BAN-T200','Bandeja T200 PET transparente','T1',6500,85,'T4',5800,'MTO'],
+   ['BAN-T300','Bandeja T300 PET negro','T3',5800,82,'T1',5200,'MTS'],
+   ['TAR-R250','Tarrina R250 PP blanco','T1',4200,80,'T6',3800,'MTS'],
+   ['TAR-R150','Tarrina R150 PP transparente','T2',4800,85,'T5',4200,'MTS'],
+   ['ENV-P600','Envase P600 PET','T1',3200,78,'E2',2800,'MTS'],
+   ['ENV-P300','Envase P300 PP','T2',3800,80,'E2',3400,'MTO'],
+   ['ENV-P400','Envase P400 PET','T2',3500,82,'E1',3100,'MTS'],
+   ['TAP-C100','Tapa C100 PET','T1',7200,88,'T3',6500,'MTS'],
+   ['TAP-C200','Tapa C200 PP','T1',6800,85,'T4',6200,'MTS'],
+   ['ENV-T500','Envase T500 PET','T2',4600,83,'T2',4100,'MTS'],
+   ['BAN-T500','Bandeja T500 PET negro','T2',4800,85,'T1',4400,'MTS'],
+   ['TAR-R300','Tarrina R300 PP colores','T2',5000,80,'T6',4500,'MTS'],
+   ['ENV-P200','Envase P200 PET mini','E2',4200,84,'E1',3900,'MTS']
+  ].forEach(function(r){RD.push(r);});
+
+  /* ── Self-contained families (FAM F01-F09) — independiente de Supabase ── */
+  FAM.length=0;
+  [
+   {id:'F01',nm:'Bandeja T200',m:{T1:{v:1200,o:85,tu:50000},T2:{v:1080,o:85,tu:45000}},mt:['BAN-T200'],cl:'#3d8ef0',r:1},
+   {id:'F02',nm:'Bandeja T400',m:{T1:{v:800,o:85,tu:32000}},mt:['BAN-T400'],cl:'#2dd4a0',r:1},
+   {id:'F03',nm:'Tarrina R250',m:{T1:{v:600,o:88,tu:16000},T2:{v:570,o:88,tu:14000}},mt:['TAR-R250'],cl:'#f59e0b',r:1},
+   {id:'F04',nm:'Envase P600',m:{T1:{v:450,o:82,tu:8800}},mt:['ENV-P600'],cl:'#f43f5e',r:2},
+   {id:'F05',nm:'Caja C300',m:{T1:{v:350,o:80,tu:4500}},mt:['TAP-C100','TAP-C200'],cl:'#a78bfa',r:2},
+   {id:'F06',nm:'Tapa D180',m:{T2:{v:1500,o:90,tu:48000}},mt:['TAP-D180'],cl:'#60a5fa',r:1},
+   {id:'F07',nm:'Envase P800',m:{T2:{v:380,o:80,tu:8500}},mt:['ENV-P300','ENV-P400'],cl:'#fb923c',r:1},
+   {id:'F08',nm:'Caja C500',m:{T2:{v:300,o:78,tu:5200}},mt:['ENV-T500'],cl:'#34d399',r:2},
+   {id:'F09',nm:'Tarrina G400',m:{T2:{v:500,o:85,tu:11000}},mt:['TAR-R150','TAR-R300'],cl:'#e879f9',r:1}
+  ].forEach(function(f){FAM.push(f);});
+
+  /* ── Cycles ── */
+  // T1 Cycle 1: high saturation (~94% per family)
+  CYC.push({id:'CYC-D01',mq:'T1',ds:'2026-05-15',de:'2026-06-30',active:true,sl:[
+    {f:'F01',t:100,c:95,sk:false},{f:'F02',t:60,c:57,sk:false},
+    {f:'F03',t:40,c:38,sk:false},{f:'F04',t:30,c:28,sk:false},{f:'F05',t:25,c:24,sk:false}
+  ]});
+  // T2 Cycle 1: F07 overcap (90/80 = 112%)
+  CYC.push({id:'CYC-D02',mq:'T2',ds:'2026-05-15',de:'2026-06-30',active:true,sl:[
+    {f:'F07',t:80,c:90,sk:false},{f:'F08',t:50,c:42,sk:false},{f:'F09',t:60,c:50,sk:false}
+  ]});
+  // T1 Cycle 2: saturado >80% salvo F05 (reservado para ejemplos guiados CTP)
+  CYC.push({id:'CYC-D03',mq:'T1',ds:'2026-07-01',de:'2026-08-31',active:true,sl:[
+    {f:'F01',t:100,c:85,sk:false},{f:'F02',t:60,c:50,sk:false},
+    {f:'F03',t:40,c:34,sk:false},{f:'F04',t:30,c:25,sk:false},{f:'F05',t:25,c:0,sk:false}
+  ]});
+  // T2 Cycle 2: saturado >80%
+  CYC.push({id:'CYC-D04',mq:'T2',ds:'2026-07-01',de:'2026-08-31',active:true,sl:[
+    {f:'F07',t:80,c:70,sk:false},{f:'F08',t:50,c:42,sk:false},{f:'F09',t:60,c:50,sk:false}
+  ]});
+
+  /* ── Orders ── */
+  // T1 Cycle 1 orders
+  ordersCreated['T1']=[
+    {of:'OF-D001',mat:'BAN-T200',qty:31492500,hrs:95,fIni:'2026-05-15',fFin:'2026-05-20',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D002',mat:'BAN-T400',qty:15116400,hrs:57,fIni:'2026-05-21',fFin:'2026-05-25',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D003',mat:'TAR-R250',qty:8139600, hrs:38,fIni:'2026-05-25',fFin:'2026-05-27',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D004',mat:'ENV-P600',qty:4569600, hrs:28,fIni:'2026-05-27',fFin:'2026-05-28',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D005',mat:'TAP-C100',qty:8812800, hrs:24,fIni:'2026-05-29',fFin:'2026-06-01',ym:'2026-05',tipo:'Planificado'},
+    // T1 Cycle 2 orders (MTO)
+    {of:'OF-D012',mat:'BAN-T200',qty:1657500,hrs:5,fIni:'2026-07-01',fFin:'2026-07-01',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D013',mat:'BAN-T400',qty:795600, hrs:3,fIni:'2026-07-07',fFin:'2026-07-07',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D015',mat:'BAN-T200',qty:26520000,hrs:80,fIni:'2026-07-02',fFin:'2026-07-15',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D016',mat:'BAN-T400',qty:12464400,hrs:47,fIni:'2026-07-16',fFin:'2026-07-23',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D017',mat:'TAR-R250',qty:7282800, hrs:34,fIni:'2026-07-24',fFin:'2026-07-29',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D018',mat:'ENV-P600',qty:4080000, hrs:25,fIni:'2026-07-30',fFin:'2026-08-03',ym:'2026-07',tipo:'Planificado'}
+  ];
+  // T2 Cycle 1 orders
+  ordersCreated['T2']=[
+    {of:'OF-D006',mat:'ENV-P300',qty:5814000,hrs:30,fIni:'2026-05-15',fFin:'2026-05-18',ym:'2026-05',tipo:'Planificado'}, // MTO→PED-D03
+    {of:'OF-D007',mat:'ENV-P300',qty:6783000,hrs:35,fIni:'2026-05-18',fFin:'2026-05-19',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D008',mat:'ENV-P400',qty:4462500,hrs:25,fIni:'2026-05-19',fFin:'2026-05-20',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D009',mat:'ENV-T500',qty:9853200,hrs:42,fIni:'2026-05-20',fFin:'2026-05-22',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D010',mat:'TAR-R150',qty:5385600,hrs:22,fIni:'2026-05-25',fFin:'2026-05-26',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D011',mat:'TAR-R300',qty:5100000,hrs:20,fIni:'2026-05-26',fFin:'2026-05-26',ym:'2026-05',tipo:'Planificado'},
+    {of:'OF-D024',mat:'TAR-R150',qty:1958400,hrs:8, fIni:'2026-05-27',fFin:'2026-05-28',ym:'2026-05',tipo:'Planificado'},
+    // T2 Cycle 2 orders
+    {of:'OF-D014',mat:'ENV-P300',qty:969000, hrs:5,fIni:'2026-07-01',fFin:'2026-07-01',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D019',mat:'ENV-P300',qty:6783000,hrs:35,fIni:'2026-07-02',fFin:'2026-07-07',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D020',mat:'ENV-P400',qty:5355000,hrs:30,fIni:'2026-07-08',fFin:'2026-07-12',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D021',mat:'ENV-T500',qty:9853200,hrs:42,fIni:'2026-07-13',fFin:'2026-07-20',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D022',mat:'TAR-R150',qty:6120000,hrs:25,fIni:'2026-07-21',fFin:'2026-07-25',ym:'2026-07',tipo:'Planificado'},
+    {of:'OF-D023',mat:'TAR-R300',qty:6375000,hrs:25,fIni:'2026-07-26',fFin:'2026-07-30',ym:'2026-07',tipo:'Planificado'}
+  ];
+
+  /* ── DCData ── */
+  DCData['T1']=[
+    ['BAN-T200','Bandeja T200 PET transparente','Planificado','2026-05',31492500,95,0,'OF-D001','T4'],
+    ['BAN-T400','Bandeja T400 PET transparente','Planificado','2026-05',15116400,57,0,'OF-D002','T3'],
+    ['TAR-R250','Tarrina R250 PP blanco',        'Planificado','2026-05',8139600, 38,0,'OF-D003','T2'],
+    ['ENV-P600','Envase P600 PET',               'Planificado','2026-05',4569600, 28,0,'OF-D004','E2'],
+    ['TAP-C100','Tapa C100 PET',                 'Planificado','2026-05',8812800, 24,0,'OF-D005','T3'],
+    ['BAN-T200','Bandeja T200 PET transparente','Planificado','2026-07',1657500,5,0,'OF-D012','T4'],
+    ['BAN-T400','Bandeja T400 PET transparente','Planificado','2026-07',795600, 3,0,'OF-D013','T3'],
+    ['BAN-T200','Bandeja T200 PET transparente','Planificado','2026-07',26520000,80,0,'OF-D015','T4'],
+    ['BAN-T400','Bandeja T400 PET transparente','Planificado','2026-07',12464400,47,0,'OF-D016','T3'],
+    ['TAR-R250','Tarrina R250 PP blanco',       'Planificado','2026-07',7282800, 34,0,'OF-D017','T2'],
+    ['ENV-P600','Envase P600 PET',              'Planificado','2026-07',4080000, 25,0,'OF-D018','E2']
+  ];
+  DCData['T2']=[
+    ['ENV-P300','Envase P300 PP','Planificado','2026-05',5814000,30,0,'OF-D006','E1'],
+    ['ENV-P300','Envase P300 PP','Planificado','2026-05',6783000,35,0,'OF-D007','E1'],
+    ['ENV-P400','Envase P400 PET','Planificado','2026-05',4462500,25,0,'OF-D008','E1'],
+    ['ENV-T500','Envase T500 PET','Planificado','2026-05',9853200,42,0,'OF-D009','T1'],
+    ['TAR-R150','Tarrina R150 PP transparente','Planificado','2026-05',5385600,22,0,'OF-D010','T5'],
+    ['TAR-R300','Tarrina R300 PP colores',     'Planificado','2026-05',5100000,20,0,'OF-D011','T6'],
+    ['TAR-R150','Tarrina R150 PP transparente','Planificado','2026-05',1958400,8,0,'OF-D024','T5'],
+    ['ENV-P300','Envase P300 PP','Planificado','2026-07',969000,5,0,'OF-D014','E1'],
+    ['ENV-P300','Envase P300 PP','Planificado','2026-07',6783000,35,0,'OF-D019','E1'],
+    ['ENV-P400','Envase P400 PET','Planificado','2026-07',5355000,30,0,'OF-D020','E1'],
+    ['ENV-T500','Envase T500 PET','Planificado','2026-07',9853200,42,0,'OF-D021','T1'],
+    ['TAR-R150','Tarrina R150 PP transparente','Planificado','2026-07',6120000,25,0,'OF-D022','T5'],
+    ['TAR-R300','Tarrina R300 PP colores',     'Planificado','2026-07',6375000,25,0,'OF-D023','T6']
+  ];
+
+  /* ── CYC_PLACEMENTS ── */
+  CYC_PLACEMENTS['CYC-D01']={
+    'F01':[{of:'OF-D001',hrs:95,fIni:'2026-05-15',fFin:'2026-05-20',mat:'BAN-T200',qty:31492500}],
+    'F02':[{of:'OF-D002',hrs:57,fIni:'2026-05-21',fFin:'2026-05-25',mat:'BAN-T400',qty:15116400}],
+    'F03':[{of:'OF-D003',hrs:38,fIni:'2026-05-25',fFin:'2026-05-27',mat:'TAR-R250',qty:8139600}],
+    'F04':[{of:'OF-D004',hrs:28,fIni:'2026-05-27',fFin:'2026-05-28',mat:'ENV-P600',qty:4569600}],
+    'F05':[{of:'OF-D005',hrs:24,fIni:'2026-05-29',fFin:'2026-06-01',mat:'TAP-C100',qty:8812800}]
+  };
+  CYC_PLACEMENTS['CYC-D02']={
+    'F07':[
+      {of:'OF-D006',hrs:30,fIni:'2026-05-15',fFin:'2026-05-18',mat:'ENV-P300',qty:5814000},
+      {of:'OF-D007',hrs:35,fIni:'2026-05-18',fFin:'2026-05-19',mat:'ENV-P300',qty:6783000},
+      {of:'OF-D008',hrs:25,fIni:'2026-05-19',fFin:'2026-05-20',mat:'ENV-P400',qty:4462500}
+    ],
+    'F08':[{of:'OF-D009',hrs:42,fIni:'2026-05-20',fFin:'2026-05-22',mat:'ENV-T500',qty:9853200}],
+    'F09':[
+      {of:'OF-D010',hrs:22,fIni:'2026-05-25',fFin:'2026-05-26',mat:'TAR-R150',qty:5385600},
+      {of:'OF-D011',hrs:20,fIni:'2026-05-26',fFin:'2026-05-26',mat:'TAR-R300',qty:5100000},
+      {of:'OF-D024',hrs:8, fIni:'2026-05-27',fFin:'2026-05-28',mat:'TAR-R150',qty:1958400}
+    ]
+  };
+  CYC_PLACEMENTS['CYC-D03']={
+    'F01':[
+      {of:'OF-D012',hrs:5, fIni:'2026-07-01',fFin:'2026-07-01',mat:'BAN-T200',qty:1657500},
+      {of:'OF-D015',hrs:80,fIni:'2026-07-02',fFin:'2026-07-15',mat:'BAN-T200',qty:26520000}
+    ],
+    'F02':[
+      {of:'OF-D013',hrs:3, fIni:'2026-07-07',fFin:'2026-07-07',mat:'BAN-T400',qty:795600},
+      {of:'OF-D016',hrs:47,fIni:'2026-07-16',fFin:'2026-07-23',mat:'BAN-T400',qty:12464400}
+    ],
+    'F03':[{of:'OF-D017',hrs:34,fIni:'2026-07-24',fFin:'2026-07-29',mat:'TAR-R250',qty:7282800}],
+    'F04':[{of:'OF-D018',hrs:25,fIni:'2026-07-30',fFin:'2026-08-03',mat:'ENV-P600',qty:4080000}]
+  };
+  CYC_PLACEMENTS['CYC-D04']={
+    'F07':[
+      {of:'OF-D014',hrs:5, fIni:'2026-07-01',fFin:'2026-07-01',mat:'ENV-P300',qty:969000},
+      {of:'OF-D019',hrs:35,fIni:'2026-07-02',fFin:'2026-07-07',mat:'ENV-P300',qty:6783000},
+      {of:'OF-D020',hrs:30,fIni:'2026-07-08',fFin:'2026-07-12',mat:'ENV-P400',qty:5355000}
+    ],
+    'F08':[{of:'OF-D021',hrs:42,fIni:'2026-07-13',fFin:'2026-07-20',mat:'ENV-T500',qty:9853200}],
+    'F09':[
+      {of:'OF-D022',hrs:25,fIni:'2026-07-21',fFin:'2026-07-25',mat:'TAR-R150',qty:6120000},
+      {of:'OF-D023',hrs:25,fIni:'2026-07-26',fFin:'2026-07-30',mat:'TAR-R300',qty:6375000}
+    ]
+  };
+
+  /* ── Stock data ── */
+  if(typeof stockDataOPET!=='undefined'){
+  stockDataOPET['TAR-R250']={stockTotal:1000000,reservas:[{pedido:'PED-D06',cantidad:500000}]};
+  stockDataOPET['TAR-R300']={stockTotal:10000000,reservas:[{pedido:'PED-D16',cantidad:8000000}]};
+  }
+
+  /* ── Pedidos (16 pedidos, all scenarios) ── */
+  // MTO en plazo (green)
+  PED.push({id:'PED-D01',cli:'Mercadona',mat:'BAN-T200',qty:31492500,fE:'2026-07-15',of:'OF-D001',servido:0,pendiente:31492500,reservado:0});
+  // MTO atraso teórico (yellow)
+  PED.push({id:'PED-D02',cli:'Carrefour',mat:'BAN-T400',qty:15116400,fE:'2026-05-20',of:'OF-D002',servido:0,pendiente:15116400,reservado:0});
+  // MTO ya atrasado, fE pasada (red)
+  PED.push({id:'PED-D03',cli:'Lidl',mat:'ENV-P300',qty:5814000,fE:'2026-05-10',of:'OF-D006',servido:0,pendiente:5814000,reservado:0});
+  // MTO ciclo 2 en plazo (green)
+  PED.push({id:'PED-D04',cli:'DIA',mat:'BAN-T200',qty:1657500,fE:'2026-08-15',of:'OF-D012',servido:0,pendiente:1657500,reservado:0});
+  // MTO ciclo 2 atraso teórico (yellow) - fE before cycle 2 start
+  PED.push({id:'PED-D05',cli:'Alcampo',mat:'BAN-T400',qty:795600,fE:'2026-06-30',of:'OF-D013',servido:0,pendiente:795600,reservado:0});
+  // MTS cubierto por stock (STOCK, green)
+  PED.push({id:'PED-D06',cli:'Eroski',mat:'TAR-R250',qty:500000,fE:'2026-06-30',of:'',servido:0,pendiente:500000,reservado:0});
+  // MTS asigOF en plazo (green)
+  PED.push({id:'PED-D07',cli:'Mercadona',mat:'ENV-P600',qty:4500000,fE:'2026-06-30',of:'',servido:0,pendiente:4500000,reservado:0});
+  // MTS asigOF atraso teórico (yellow)
+  PED.push({id:'PED-D08',cli:'Carrefour',mat:'TAP-C100',qty:8500000,fE:'2026-05-25',of:'',servido:0,pendiente:8500000,reservado:0});
+  // MTS F07 T2 cubierto en plazo (green)
+  PED.push({id:'PED-D09',cli:'DIA',mat:'ENV-P400',qty:4000000,fE:'2026-06-15',of:'',servido:0,pendiente:4000000,reservado:0});
+  // MTS TAR-R150 atraso teórico (yellow)
+  PED.push({id:'PED-D10',cli:'Lidl',mat:'TAR-R150',qty:3000000,fE:'2026-05-20',of:'',servido:0,pendiente:3000000,reservado:0});
+  // MTS TAR-R150 ya atrasado fE pasada (red)
+  PED.push({id:'PED-D11',cli:'Alcampo',mat:'TAR-R150',qty:2000000,fE:'2026-05-12',of:'',servido:0,pendiente:2000000,reservado:0});
+  // MTS TAR-R300 en plazo (green)
+  PED.push({id:'PED-D12',cli:'Carrefour',mat:'TAR-R300',qty:5000000,fE:'2026-06-01',of:'',servido:0,pendiente:5000000,reservado:0});
+  // MTS ENV-T500 en plazo (green)
+  PED.push({id:'PED-D13',cli:'Alcampo',mat:'ENV-T500',qty:9000000,fE:'2026-06-01',of:'',servido:0,pendiente:9000000,reservado:0});
+  // NO planificado — CTP step3 PASA en ciclo 2 (F05 25h libre)
+  PED.push({id:'PED-D14',cli:'DIA',mat:'TAP-C200',qty:8000000,fE:'2026-07-01',of:'',servido:0,pendiente:8000000,reservado:0});
+  // NO planificado — CTP step3 FALLA → Pool de Consultas (25M / 346800 = 72h > 25h libre)
+  PED.push({id:'PED-D15',cli:'Eroski',mat:'TAP-C200',qty:25000000,fE:'2026-07-15',of:'',servido:0,pendiente:25000000,reservado:0});
+  // Stock exacto (STOCK, green)
+  PED.push({id:'PED-D16',cli:'DIA',mat:'TAR-R300',qty:8000000,fE:'2026-06-10',of:'',servido:0,pendiente:8000000,reservado:0});
+  // ── Pedidos ciclo 2 (julio-agosto) — saturan T1/T2 por encima del 80% ──
+  // MTO en plazo (green)
+  PED.push({id:'PED-D17',cli:'Mercadona',mat:'BAN-T200',qty:26520000,fE:'2026-08-01',of:'OF-D015',servido:0,pendiente:26520000,reservado:0});
+  // MTO atraso teórico (yellow): OF acaba 23/07 > fE 20/07
+  PED.push({id:'PED-D18',cli:'Carrefour',mat:'BAN-T400',qty:12464400,fE:'2026-07-20',of:'OF-D016',servido:0,pendiente:12464400,reservado:0});
+  // MTS asigOF ciclo 2 (green)
+  PED.push({id:'PED-D19',cli:'Eroski',mat:'TAR-R250',qty:7000000,fE:'2026-08-10',of:'',servido:0,pendiente:7000000,reservado:0});
+  PED.push({id:'PED-D20',cli:'DIA',mat:'ENV-P600',qty:4000000,fE:'2026-08-15',of:'',servido:0,pendiente:4000000,reservado:0});
+  // MTO en plazo (green)
+  PED.push({id:'PED-D21',cli:'Lidl',mat:'ENV-P300',qty:6783000,fE:'2026-07-15',of:'OF-D019',servido:0,pendiente:6783000,reservado:0});
+  // MTS asigOF ciclo 2
+  PED.push({id:'PED-D22',cli:'Alcampo',mat:'ENV-P400',qty:5000000,fE:'2026-08-01',of:'',servido:0,pendiente:5000000,reservado:0});
+  PED.push({id:'PED-D23',cli:'Mercadona',mat:'ENV-T500',qty:9500000,fE:'2026-08-05',of:'',servido:0,pendiente:9500000,reservado:0});
+  PED.push({id:'PED-D24',cli:'Carrefour',mat:'TAR-R150',qty:6000000,fE:'2026-08-10',of:'',servido:0,pendiente:6000000,reservado:0});
+  PED.push({id:'PED-D25',cli:'DIA',mat:'TAR-R300',qty:6200000,fE:'2026-08-15',of:'',servido:0,pendiente:6200000,reservado:0});
+
+  /* ── Refresh all views ── */
+  if(typeof rR==='function')rR();
+  if(typeof rMaq==='function')rMaq();
+  if(typeof rFam==='function')rFam();
+  if(typeof rCyc==='function')rCyc();
+  if(typeof rPed==='function')rPed();
+  if(typeof rA==='function')rA();
+  if(typeof rAl==='function')rAl();
+  var cpM=document.getElementById('cpM');if(cpM){cpM.innerHTML='';RD.forEach(function(r){cpM.innerHTML+='<option value="'+r[0]+'">'+r[0]+'</option>';});}
+  if(typeof renderOrders==='function')renderOrders();
+  if(typeof cCa==='function'){var cResEl=document.getElementById('cRes');if(cResEl&&cResEl.style.display!=='none'){cCa();}else{cResEl&&(cResEl.style.display='block');cCa();}}
+  console.log('[DEMO] Loaded: '+PED.length+' pedidos, '+CYC.length+' ciclos, '+Object.keys(ordersCreated).reduce(function(s,k){return s+(ordersCreated[k]||[]).length;},0)+' ordenes');
+  if(!silent)alert('✅ Demo cargada con éxito!\n\n• '+PED.length+' pedidos (todos los escenarios)\n• '+CYC.length+' ciclos (T1\xd72 + T2\xd72)\n• Saturaci\xf3n >80% en todos los ciclos\n• T2C1 F07 sobrecapacitado (90h vs 80h temporal)\n• F05 ciclo 2 con temporal libre para ejemplos CTP\n• PED-D15 va al Pool (sin temporal suficiente)\n\nRevisa las pantallas Pedidos, Ciclos y CTP (ejemplos guiados).');
+}
+
 async function initFromSupabase(){
   showLoading(true);
   try{
@@ -2652,7 +2910,12 @@ async function syncCargaCapacidad(){
 }
 
 // Initial data load
-initFromSupabase();
+/* ========== ARRANQUE: DATOS DE PRUEBA (sin Supabase) ========== */
+window.addEventListener('load',function(){
+  loadDemoData(true);
+  popMaqFilter();
+  rCal();
+});
 
 // ===== CALENDARIO PERSONALIZADO DE CAPACIDAD =====
 function openCalPers(){

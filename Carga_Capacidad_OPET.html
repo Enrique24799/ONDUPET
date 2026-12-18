@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Ondupet — Capacity Planning v4</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
 :root{--primary:#0d1b2a;--secondary:#1b2838;--accent:#00b4d8;--accent2:#0077b6;--danger:#e63946;--warning:#f4a261;--success:#2a9d8f;--bg:#f0f2f5;--card:#fff;--text:#1a1a2e;--tl:#6c757d;--border:#dee2e6;--sbw:250px;--hh:56px;}
@@ -295,12 +294,12 @@ tr:hover td{background:rgba(0,180,216,.03);}
 </style>
 </head>
 <body>
-<!-- LOADING OVERLAY (Supabase) -->
+<!-- LOADING OVERLAY -->
 <div id="loadingOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:9999;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:14px;padding:32px 52px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)">
     <div style="font-size:34px;margin-bottom:12px">⚙️</div>
     <div style="font-size:16px;font-weight:700;color:#0d1b2a;margin-bottom:4px">Cargando datos…</div>
-    <div style="font-size:12px;color:#6c757d">Conectando con Supabase</div>
+    <div style="font-size:12px;color:#6c757d">Cargando datos de prueba</div>
   </div>
 </div>
 <!-- SIDEBAR -->
@@ -804,10 +803,19 @@ Analiza máquinas con sat. &gt; 85% y propone mover OFs a la ruta alternativa ve
 
 
 <script>
-/* ========== SUPABASE CONFIG ========== */
-const SUPABASE_URL='https://zwfmgeylfxmsusrzpilq.supabase.co';
-const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3Zm1nZXlsZnhtc3VzcnpwaWxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4OTA1MTQsImV4cCI6MjA5NTQ2NjUxNH0.9XzRMdLgdHMO8mwNWjSNrlB9mrvJfwBP-c8e7K8Uc6o';
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+/* ========== MODO DEMO: SIN CONEXIÓN A SUPABASE ==========
+   Cliente simulado en memoria: no se conecta a ninguna base de datos.
+   Las lecturas devuelven vacío y las escrituras se ignoran sin error,
+   así que la página funciona solo con los datos de prueba cargados al arrancar. */
+const sb=(function(){
+  function q(){
+    var p=Promise.resolve({data:[],error:null});
+    var o={then:function(a,b){return p.then(a,b);},catch:function(f){return p.catch(f);},finally:function(f){return p.finally(f);}};
+    ['select','order','eq','neq','in','gt','gte','lt','lte','limit','single','maybeSingle','insert','upsert','update','delete','match','range'].forEach(function(m){o[m]=function(){return o;};});
+    return o;
+  }
+  return {from:function(){return q();},rpc:function(){return q();}};
+})();
 
 function showLoading(on){const el=document.getElementById('loadingOverlay');if(el)el.style.display=on?'flex':'none';}
 
@@ -1409,7 +1417,7 @@ function svPed(){
 function dPed(i){if(!confirm('Eliminar '+PED[i].id+'?'))return;PED.splice(i,1);rPed();}
 
 function genDemoData(){
-  if(!FAM.length||!RD.length){alert('Carga los datos de Supabase primero (botón Sincronizar).');return;}
+  if(!FAM.length||!RD.length){alert('No hay materiales ni familias cargados.');return;}
   var keepExisting=confirm('¿Añadir datos demo a los existentes?\n\nAceptar = añadir\nCancelar = limpiar y regenerar');
   if(!keepExisting){
     CYC.length=0;
@@ -3626,7 +3634,12 @@ async function syncCargaCapacidad(){
 }
 
 // Initial data load
-initFromSupabase();
+/* ========== ARRANQUE: DATOS DE PRUEBA (sin Supabase) ========== */
+window.addEventListener('load',function(){
+  loadDemoData(true);
+  popMaqFilter();
+  rCal();
+});
 
 // ===== CALENDARIO PERSONALIZADO DE CAPACIDAD =====
 function openCalPers(){
