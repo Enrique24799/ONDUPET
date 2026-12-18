@@ -99,6 +99,9 @@ tr.expfila td{background:#f8fafc;white-space:normal}
 .marcas{display:flex;gap:4px;flex-wrap:wrap}
 .acciones{display:flex;flex-direction:column;gap:4px;align-items:stretch}
 #tbRC .barra{min-width:44px}
+#tbRC td{white-space:normal}
+#tbRC th,#tbRC td{padding:8px 6px}
+tr.expfila .badge{white-space:normal}
 #tbRC .cob small{display:none}
 .muted{color:var(--m)}
 .empty{padding:22px;text-align:center;color:var(--m)}
@@ -257,7 +260,7 @@ tr.expfila td{background:#f8fafc;white-space:normal}
         <div style="display:flex;align-items:flex-end"><button class="primary" id="rcGuardar" type="submit" style="width:100%">Reservar stock de seguridad</button></div>
         <div class="full"><div class="pico" id="rcPico" hidden></div><div class="ayuda" id="rcAyuda">El cliente se reconoce por su código. La cantidad la decides tú; la propuesta es la previsión media del material para los días a cubrir. Un urgente puede quitarle stock; un P4 o P5 no.</div><div class="error" id="rcError" role="alert"></div></div>
       </form>
-      <div class="tabla"><table class="compacta"><thead><tr><th>Cliente · material</th><th>Periodo</th><th class="num">Stock de seguridad</th><th class="num" title="Expediciones al cliente de este material dentro del periodo (seguimiento: no descuentan)">Expedido</th><th class="num" title="Pedidos y partes pendientes del cliente de este material con entrega en el periodo (seguimiento: no descuentan)">En pedidos</th><th>Con stock</th><th>Estado</th><th></th></tr></thead><tbody id="tbRC"></tbody></table></div>
+      <div class="tabla"><table class="compacta"><thead><tr><th>Cliente · material</th><th>Periodo</th><th class="num" title="Cantidad que metió comercial al crear la reserva">Stock de seguridad</th><th class="num" title="Stock reservado ahora para el cliente en P3: sus pedidos y partes del periodo más el stock de seguridad">Reservado cliente</th><th class="num" title="Expediciones al cliente de este material dentro del periodo (seguimiento: no descuentan)">Expedido</th><th class="num" title="Pedidos y partes pendientes del cliente de este material con entrega en el periodo (seguimiento: no descuentan)">En pedidos</th><th>Con stock</th><th>Estado</th><th></th></tr></thead><tbody id="tbRC"></tbody></table></div>
     </div>
   </section>
   </div>
@@ -572,8 +575,12 @@ function analizar() {
   const rcs = S.reservasCliente.map(rc => {
     const info = D.infoRC.get(rc.id), vigente = !rc.hasta || rc.hasta >= hoy;
     const asignado = suma(res.filter(r => r.destinoTipo === 'CLIENTE' && r.destinoId == rc.id && matLote(r) == rc.material), r => ef.get(r) || 0);
+    // Reservado cliente: stock con reserva P3 en sus pedidos y partes del periodo (los que suben a P3) + su stock de seguridad
+    const enPeriodo = f => !!f && !(rc.desde && f < rc.desde) && !(rc.hasta && f > rc.hasta);
+    const lineasP3 = new Set(D.filter(d => d.rc && mismoCliente(d, rc) && d.mat == rc.material && enPeriodo(d.f1)).map(d => d.t + ':' + d.id));
+    const pedP3 = info ? suma(res.filter(r => r.prioridad == PRIO_RC && lineasP3.has(r.destinoTipo + ':' + r.destinoId) && matLote(r) == rc.material), r => ef.get(r) || 0) : 0;
     // info: seguimiento calculado por el algoritmo (solo reservas vigentes de materiales MTS)
-    return { rc, vigente, activa: !!info, reservado: +rc.cantidad || 0, expedido: info ? info.expedido : 0, enPedidos: info ? info.enPedidos : 0, aP2: info ? info.aP2 : 0, aP3: info ? info.aP3 : 0, asignado };
+    return { rc, vigente, activa: !!info, reservado: +rc.cantidad || 0, expedido: info ? info.expedido : 0, enPedidos: info ? info.enPedidos : 0, aP2: info ? info.aP2 : 0, aP3: info ? info.aP3 : 0, asignado, pedP3, reservadoCliente: pedP3 + asignado };
   });
   return { D, lineas, linea, estado, pedidos, mats, rcs };
 }
@@ -964,25 +971,25 @@ function renderRC(A) {
   if ($('rcMeses').value === '') $('rcMeses').value = MESES_PREVISION_DEFECTO;
   qtyMaterial('rc', $('rcMaterial').value);
   const uds = (u, m) => `${fmt(u)}${txtPalets(u, m) ? `<br><small class="muted">${txtPalets(u, m)}</small>` : ''}`;
-  $('tbRC').innerHTML = A.rcs.length ? A.rcs.map(({ rc, vigente, activa, reservado, expedido, enPedidos, aP2, aP3, asignado }) => {
+  $('tbRC').innerHTML = A.rcs.length ? A.rcs.map(({ rc, vigente, activa, reservado, expedido, enPedidos, aP2, aP3, asignado, pedP3, reservadoCliente }) => {
     const est = !vigente ? '<span class="badge info">Vencida: ya no reserva</span>'
       : !activa ? '<span class="badge info">Material MTO: no reserva</span>'
       : asignado >= reservado ? '<span class="badge ok">Con stock</span>' : `<span class="badge warn">Faltan ${fmt(reservado - asignado)}</span>`;
     const abierta = ABIERTA_EXP === rc.id, seg = vigente && activa;
     const origen = rc.diasCubrir ? `<br><small class="muted">${rc.diasCubrir} días${rc.mesesPrevision ? ` · prev. ${rc.mesesPrevision} mes${rc.mesesPrevision === 1 ? '' : 'es'}` : ''}${rc.origenCantidad === 'PROPUESTA' ? ' · propuesta' : ' · a mano'}</small>` : '';
     let h = `<tr><td><b>${esc(cliTxt(rc))}</b><br><small class="muted">${esc(rc.material)}</small></td><td>${fecha(rc.desde)}<br><small class="muted">a ${fecha(rc.hasta)}</small></td>` +
-      `<td class="num">${uds(reservado, rc.material)}${origen}</td><td class="num">${seg ? uds(expedido, rc.material) : '—'}</td><td class="num">${seg ? `${fmt(enPedidos)}<br><small class="muted" title="Pedidos y partes del cliente con entrega en el periodo: los no urgentes reservan en P3 y los urgentes en P2">${fmt(aP3)} en P3${aP2 ? ` · ${fmt(aP2)} en P2` : ''}</small>` : '—'}</td>` +
+      `<td class="num">${uds(reservado, rc.material)}${origen}</td><td class="num">${seg ? `<b>${fmt(reservadoCliente)}</b>${txtPalets(reservadoCliente, rc.material) ? `<br><small class="muted">${txtPalets(reservadoCliente, rc.material)}</small>` : ''}<br><small class="muted" title="Pedidos P3 + stock de seguridad">${fmt(pedP3)} pedidos + ${fmt(asignado)} seguridad</small>` : '—'}</td><td class="num">${seg ? uds(expedido, rc.material) : '—'}</td><td class="num">${seg ? `${fmt(enPedidos)}<br><small class="muted" title="Pedidos y partes del cliente con entrega en el periodo: los no urgentes reservan en P3 y los urgentes en P2">${fmt(aP3)} en P3${aP2 ? ` · ${fmt(aP2)} en P2` : ''}</small>` : '—'}</td>` +
       `<td>${seg ? barra(asignado, reservado) : '<span class="muted">—</span>'}</td><td>${est}</td>` +
       `<td><div class="acciones"><button class="secondary mini" type="button" data-id="${esc(rc.id)}" onclick="abrirExp(this.dataset.id)">${abierta ? 'Ocultar' : 'Seguimiento'}</button><button class="danger mini" type="button" data-id="${esc(rc.id)}" onclick="quitarRC(this.dataset.id)">Quitar</button></div></td></tr>`;
     if (abierta) {
       const exps = expedicionesDe(rc), lin = A.lineas.filter(d => mismoCliente(d, rc) && d.mat == rc.material && d.f1 && !(rc.desde && d.f1 < rc.desde) && !(rc.hasta && d.f1 > rc.hasta));
       const listaE = exps.map(e => `<span class="badge info" style="margin:2px">${fecha(e.fecha)} · ${fmt(e.cantidad)} uds${e.albaran ? ' · ' + esc(e.albaran) : ''}</span>`).join('') || '<span class="muted">ninguna.</span>';
       const listaP = lin.map(d => `<span class="badge info" style="margin:2px">${esc(d.desc)} · ${fecha(d.f1)} · ${fmt(d.cant)} uds</span>`).join('') || '<span class="muted">ninguno.</span>';
-      h += `<tr class="expfila"><td colspan="8"><div class="ayuda"><b>Seguimiento del periodo</b> (no descuenta de la reserva: es stock de seguridad; de los pedidos de la lista, ${fmt(aP3)} uds reservan en P3 y ${fmt(aP2)} uds urgentes en P2).<br>` +
+      h += `<tr class="expfila"><td colspan="9"><div class="ayuda"><b>Seguimiento del periodo</b> (no descuenta de la reserva: es stock de seguridad; de los pedidos de la lista, ${fmt(aP3)} uds reservan en P3 y ${fmt(aP2)} uds urgentes en P2).<br>` +
         `Expediciones registradas al expedir (mismo cliente y material): ${listaE}<br>Pedidos y partes pendientes con entrega en el periodo: ${listaP}</div></td></tr>`;
     }
     return h;
-  }).join('') : '<tr><td colspan="8" class="empty">No hay reservas de cliente.</td></tr>';
+  }).join('') : '<tr><td colspan="9" class="empty">No hay reservas de cliente.</td></tr>';
 }
 // Expediciones de la tabla del mismo cliente y material dentro del periodo de la reserva (para el seguimiento)
 function expedicionesDe(rc) {

@@ -187,7 +187,7 @@ c.push(H2('6.5. Cantidad: propuesta por previsión'));
 c.push(NOTA('**Ejemplo:** previsión media de 30 uds/mes en los próximos 3 meses y 15 días a cubrir → propuesta de **15 uds** (30 / 30 × 15).', 'EAF7EE', '2E8B57'));
 c.push(H2('6.6. Seguimiento'));
 [
-  'Para cada reserva vigente la pantalla muestra: stock de seguridad, **expedido** en el periodo (tabla de expediciones), **en pedidos** (pedidos y partes pendientes del periodo), stock asignado y estado.',
+  'Para cada reserva vigente la pantalla muestra: **stock de seguridad** (la cantidad que metió comercial al crearla, que no cambia), **reservado cliente** (stock reservado ahora para ese cliente y material en P3: sus pedidos y partes del periodo más el stock de seguridad, con el desglose), **expedido** en el periodo (tabla de expediciones), **en pedidos** (pedidos y partes pendientes del periodo; cuánto reserva en P3 y cuánto es urgente en P2), stock asignado al stock de seguridad y estado.',
   'El botón "Seguimiento" lista las expediciones y los pedidos del periodo. Es solo información: no cambia el reparto.',
 ].forEach(t => c.push(B(t)));
 c.push(NOTA('**Ejemplos con un stock de seguridad de 2.500 uds:** (1) un urgente de 1.500 y un pedido de 1.000 en el periodo: el urgente sigue en P2 y el pedido sube entero a P3. (2) Un pedido de 4.000 en el periodo: sube entero a P3. (3) Un pedido con entrega posterior a "hasta": sigue en P4/P5. En todos los casos la reserva pide además sus 2.500 enteras, al final de P3.', 'EAF7EE', '2E8B57'));
@@ -306,7 +306,7 @@ c.push(ESP());
   '**Tabla de urgentes:** turno de reserva, documento, cliente, material, entrega, uds, uds con stock, cobertura, estado y notas (reserva manual, manual no válida).',
   '**Ver detalle (KPI de partes de carga):** tabla bajo los KPIs con parte de carga, fecha de entrega, cantidad pendiente (uds y palets), material, cliente (código · nombre), pedido asociado, prioridad y estado. Opción "Ver también las completas".',
   '**Pestañas:** debajo de los KPIs, P1 + Horizonte P4/P5, P2 Urgentes (con contador de urgentes sin cubrir), P3 Reserva de cliente (con contador de reservas sin todo su stock) y Cobertura por cliente. Se recuerda la última pestaña abierta.',
-  '**Tabla de reservas de cliente:** cliente (código · nombre) y material, periodo, stock de seguridad (con días, meses de previsión y origen de la cantidad), expedido, en pedidos, stock asignado y estado.',
+  '**Tabla de reservas de cliente:** cliente (código · nombre) y material, periodo, stock de seguridad (lo introducido, con días, meses de previsión y origen de la cantidad), reservado cliente (pedidos P3 + stock de seguridad con stock), expedido, en pedidos, stock asignado y estado.',
   '**Cobertura por cliente:** pedidos, uds pedidas, uds con stock, % de cobertura y urgentes sin cubrir; marca "P3" en los clientes con una reserva activa.',
   'Toda acción que mueve stock (reserva manual, marcar urgente, reserva de cliente) recalcula el reparto al momento y avisa antes a qué líneas se les quitará stock.',
 ].forEach(t => c.push(B(t)));
