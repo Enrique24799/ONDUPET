@@ -13,17 +13,14 @@
 //      su cantidad ENTERA (P3, después de los urgentes y antes de P4/P5). Lo ya expedido al
 //      cliente y sus pedidos y partes del periodo YA NO la descuentan: solo se calculan para
 //      el seguimiento (infoRC: reservado, expedido, enPedidos).
-//        · Los pedidos y partes NO urgentes del cliente y material con entrega dentro del
-//          periodo (desde - hasta) suben ENTEROS a P3 (antes que P4/P5) mientras quede CUPO.
-//          El cupo es la cantidad de la reserva y lo gastan, en el orden de reparto, primero
-//          los urgentes del cliente (que siguen en P2) y después lo que sube a P3.
-//        · NUNCA se parte una parte de carga ni un pedido: una línea entra entera si al
-//          llegar a ella queda cupo, aunque lo pase; si no queda, sigue con su prioridad
-//          (P4/P5). El cupo se puede pasar como mucho en la última línea que entra.
-//          Así una reserva pequeña no puede subir a P3 pedidos de cualquier volumen.
-//        · Lo que sube a P3 no descuenta de la reserva: el cliente tiene reservados esos
-//          pedidos y, además, su stock de seguridad entero.
-//        · Cada línea gasta el cupo de una sola reserva (la primera que la cuenta).
+//        · TODOS los pedidos y partes NO urgentes del cliente y material con entrega dentro
+//          del periodo (desde - hasta) suben ENTEROS a P3 (antes que P4/P5), sin límite de
+//          cantidad. Los urgentes siguen en P2. Nunca se parte una parte de carga ni un pedido.
+//          Por qué sin límite: si se limitara a la cantidad de la reserva, podría haber
+//          pedidos del cliente sin stock en P4/P5 mientras hay material reservado para ese
+//          mismo cliente en P3 como stock de seguridad.
+//        · Lo que sube a P3 no descuenta de la reserva: el cliente tiene reservados sus
+//          pedidos del periodo y, además, su stock de seguridad entero.
 //        · Solo cuenta el periodo de la reserva, no el horizonte P4: una línea con entrega
 //          dentro del periodo sube aunque esté fuera del horizonte, y una fuera del periodo
 //          no sube. Cada parte de carga y cada resto de pedido se mira por su propia fecha.
@@ -343,7 +340,7 @@ function ordenDemandas(a, b) {
 //     f1 (fecha principal), f2 (fecha secundaria), desc (documento), regla, rc (true si ha subido a P3) }
 // La lista devuelta lleva además 'infoRC': para cada reserva de cliente vigente de un material MTS, el seguimiento:
 //   { reservado (cantidad de la reserva), expedido (expediciones del periodo), enPedidos (pedidos y partes del periodo),
-//     aP2 (uds de urgentes del cliente que han gastado cupo), aP3 (uds de pedidos y partes que suben enteros a P3) }.
+//     aP2 (uds de esos pedidos y partes que son urgentes, P2), aP3 (uds que suben a P3) }.
 //   expedido y enPedidos son solo informativos: no descuentan de la reserva.
 
 function construirDemandas(S, hoy = fechaHoy()) {
@@ -384,22 +381,19 @@ function construirDemandas(S, hoy = fechaHoy()) {
   // 2. Reservas de cliente (P3) = stock de seguridad: cada reserva vigente de un material MTS pide su cantidad
   //    entera. Las de materiales MTO se ignoran. Lo expedido al cliente y sus pedidos y partes con fecha dentro del
   //    periodo (mismo cliente y material) se calculan para el seguimiento: no descuentan. Esos pedidos y partes,
-  //    si no son urgentes, suben ENTEROS a P3 en el orden de reparto mientras quede cupo (la cantidad de la reserva).
-  //    Los urgentes siguen en P2 pero también gastan cupo. Una línea nunca se parte: entra entera si al llegar a ella
-  //    queda cupo (aunque lo pase). En P3 van antes que el stock de seguridad.
+  //    si no son urgentes, suben TODOS, enteros, a P3 (sin límite de cantidad); los urgentes siguen en P2. Ninguna
+  //    línea se parte. En P3 van antes que el stock de seguridad.
   const enPeriodo = (rc, f) => !((rc.desde && (!f || f < rc.desde)) || (rc.hasta && (!f || f > rc.hasta)));
-  const contadas = new Set(), suben = new Set(), sinPedido = [], infoRC = new Map();
+  const suben = new Set(), sinPedido = [], infoRC = new Map();
   reservasClienteVigentes(S, hoy).filter(rc => !materialMTO(S, rc.material)).forEach(rc => {
     const expedido = (S.expediciones || []).filter(e => e && mismoCliente(e, rc) && e.material == rc.material && enPeriodo(rc, e.fecha))
       .reduce((a, e) => a + uds(e.cantidad), 0);
     const suyas = D.filter(d => mismoCliente(d, rc) && d.mat == rc.material && enPeriodo(rc, d.f1));
     const enPedidos = suyas.reduce((a, d) => a + d.cant, 0);
-    let cupo = uds(rc.cantidad), aP2 = 0, aP3 = 0; // cupo = cantidad del stock de seguridad
+    let aP2 = 0, aP3 = 0;
     suyas.forEach(d => {
-      if (cupo <= 0 || contadas.has(d) || !(d.cant > 0)) return; // sin cupo, ya contada en otra reserva o sin cantidad
-      contadas.add(d); cupo -= d.cant;                             // entra entera aunque pase del cupo
-      if (d.prio <= 2) aP2 += d.cant;                              // urgente: sigue en P2, pero gasta cupo
-      else { suben.add(d); aP3 += d.cant; }                        // no urgente: sube entera a P3
+      if (d.prio <= 2) aP2 += d.cant;          // urgente: sigue en P2
+      else { suben.add(d); aP3 += d.cant; }    // no urgente: sube entero a P3
     });
     infoRC.set(rc.id, { reservado: uds(rc.cantidad), expedido, enPedidos, aP2, aP3 });
     sinPedido.push({ prio: PRIO_RC, sub: 0, grupo: 2, t: 'CLIENTE', id: rc.id, ped: null, mat: rc.material,
@@ -411,7 +405,7 @@ function construirDemandas(S, hoy = fechaHoy()) {
   // 3. Lista final: las líneas que suben van enteras a P3; el resto, con su prioridad. Después, los stocks de seguridad.
   const out = D.map(d => suben.has(d)
     ? { ...d, prio: PRIO_RC, objetivo: d.cant, rc: true,
-        regla: `P3: ${d.t === 'PARTE' ? 'parte' : 'pedido'} de cliente con stock de seguridad (entra entero mientras queda cupo); después de urgentes y antes de P4/P5` }
+        regla: `P3: ${d.t === 'PARTE' ? 'parte' : 'pedido'} de cliente con stock de seguridad (entrega en su periodo); después de urgentes y antes de P4/P5` }
     : { ...d, objetivo: d.cant });
   const res = out.concat(sinPedido).sort(ordenDemandas);
   res.infoRC = infoRC;
@@ -496,10 +490,9 @@ if (typeof require !== 'undefined' && require.main === module) {
     reservas: [],
     reservasCliente: [
       // RC1: stock de seguridad de 4.000. Lo expedido en el periodo (500) y los pedidos del cliente (PV4 1.000 y
-      // PV3 6.000) no la descuentan: se informan para el seguimiento. Cupo de 4.000: el urgente PV4 (sigue en P2)
-      // gasta 1.000 y quedan 3.000; PV3 (6.000, entrega en el periodo, no urgente) entra ENTERO en P3 aunque pase del
-      // cupo (no se parte). ST3 solo tiene 3.000: PV4 se lleva 1.000, PV3 las 2.000 restantes (le faltan 4.000) y el
-      // stock de seguridad de RC1 se queda sin stock.
+      // PV3 6.000) no la descuentan: se informan para el seguimiento. PV4 es urgente y sigue en P2; PV3 (6.000,
+      // entrega en el periodo, no urgente; por fecha sería P5) sube entero a P3. ST3 solo tiene 3.000: PV4 se lleva
+      // 1.000, PV3 las 2.000 restantes (le faltan 4.000) y el stock de seguridad de RC1 se queda sin stock.
       { id: 'RC1', codigoCliente: 'C002', cliente: 'EMBALAJES LEVANTE', material: 'ONDUPET-002', cantidad: 4000, desde: '2026-05-01', hasta: '2026-05-31' },
       // RC2: cliente sin pedidos. Empieza en junio, pero ya bloquea stock hoy (punto pendiente 10): pide sus 4.000 de
       // ONDUPET-001; tras los urgentes solo quedan 3.000, así que le faltan 1.000, y el resto de PV1 (P4) y NC1 (P5)
@@ -531,7 +524,7 @@ if (typeof require !== 'undefined' && require.main === module) {
     if (!i) return console.log(`  ${rc.id} ${rc.codigoCliente} · ${rc.cliente} · ${rc.material}: vencida (hasta ${rc.hasta}), no reserva nada`);
     const conStock = reservadoDestino(R, 'CLIENTE', rc.id);
     console.log(`  ${rc.id} ${rc.codigoCliente} · ${rc.cliente} · ${rc.material}: stock de seguridad ${i.reservado}, con stock ${conStock}` +
-      (conStock < i.reservado ? ` (faltan ${i.reservado - conStock})` : '') + ` · seguimiento: expedido ${i.expedido}, en pedidos ${i.enPedidos} (cupo usado: ${i.aP2} en P2 y ${i.aP3} en P3)`);
+      (conStock < i.reservado ? ` (faltan ${i.reservado - conStock})` : '') + ` · seguimiento: expedido ${i.expedido}, en pedidos ${i.enPedidos} (${i.aP2} en P2 y ${i.aP3} en P3)`);
   });
 
   console.log('\nReservas generadas:');
